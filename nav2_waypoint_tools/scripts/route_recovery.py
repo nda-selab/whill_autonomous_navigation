@@ -153,8 +153,8 @@ class RouteRecovery:
             # The saved route and costmap are planar; do not silently flatten a
             # substantially tilted map/odom transform.
             if (not all(math.isfinite(v) for v in (p.x, p.y))
-                    or abs(2*(q.w*q.x+q.y*q.z)) > math.sin(math.radians(5))
-                    or abs(2*(q.w*q.y-q.z*q.x)) > math.sin(math.radians(5))):
+                    or abs(2*(q.w*q.x+q.y*q.z)) > math.sin(math.radians(15))
+                    or abs(2*(q.w*q.y-q.z*q.x)) > math.sin(math.radians(15))):
                 raise RuntimeError('Map-to-odom transform is not sufficiently planar')
             return grid_from_costmap(msg), (p.x, p.y), yaw
         raise RuntimeError('Fresh local costmap / matching TF unavailable')
