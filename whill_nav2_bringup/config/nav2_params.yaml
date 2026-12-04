@@ -154,7 +154,7 @@ local_costmap:
           observation_persistence: 0.0
           clear_after_reading: true
           filter: "voxel"
-          voxel_min_points: 0
+          voxel_min_points: 2
       
       urg_front_layer:
         plugin: "spatio_temporal_voxel_layer/SpatioTemporalVoxelLayer"
@@ -180,7 +180,8 @@ local_costmap:
           expected_update_rate: 0.5
           observation_persistence: 0.0
           clear_after_reading: true
-          filter: "none"
+          filter: "voxel"
+          voxel_min_points: 2
 
       urg_left_layer:
         plugin: "spatio_temporal_voxel_layer/SpatioTemporalVoxelLayer"
@@ -206,7 +207,8 @@ local_costmap:
           expected_update_rate: 0.5
           observation_persistence: 0.0
           clear_after_reading: true
-          filter: "none"
+          filter: "voxel"
+          voxel_min_points: 2
 
       urg_right_layer:
         plugin: "spatio_temporal_voxel_layer/SpatioTemporalVoxelLayer"
@@ -232,7 +234,8 @@ local_costmap:
           expected_update_rate: 0.5
           observation_persistence: 0.0
           clear_after_reading: true
-          filter: "none"
+          filter: "voxel"
+          voxel_min_points: 2
 
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
