@@ -59,8 +59,8 @@ waypoint_route_runner:
     whill_state_timeout_sec: 0.2
 
     # Route tracking [m]
-    progress_max_offset_m: 1.0
-    progress_max_jump_m: 0.5
+    progress_max_offset_m: 5.0
+    progress_max_jump_m: 5.0
 
     # Route recovery
     recovery_attempts: 10

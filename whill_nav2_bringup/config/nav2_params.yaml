@@ -126,6 +126,7 @@ local_costmap:
 
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
+        enabled: false
         map_topic: /map
         map_subscribe_transient_local: true
 

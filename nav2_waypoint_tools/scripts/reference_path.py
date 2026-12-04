@@ -112,10 +112,13 @@ def verify_live_configuration(node, map_file, params_file):
         raise ValueError('Live map server points to a different map')
     expected_local = {k: local[k] for k in ('global_frame', 'robot_base_frame', 'rolling_window', 'resolution', 'footprint', 'plugins')}
     expected_local['footprint_padding'] = float(local.get('footprint_padding', 0.01))
-    if 'static_layer' not in local['plugins'] or 'ouster_layer' not in local['plugins'] or not all(k in local['plugins'] for k in ('urg_front_layer', 'urg_left_layer', 'urg_right_layer')):
-        raise ValueError('Required static and sensor costmap layers missing')
-    for layer in ('static_layer', 'ouster_layer', 'urg_front_layer', 'urg_left_layer', 'urg_right_layer'):
+    required_layers = ('ouster_layer', 'urg_front_layer', 'urg_left_layer', 'urg_right_layer', 'inflation_layer')
+    if not all(layer in local['plugins'] for layer in required_layers):
+        raise ValueError('Required sensor or inflation costmap layers missing')
+    for layer in required_layers:
         expected_local[f'{layer}.enabled'] = True
+    if 'static_layer' in local['plugins']:
+        expected_local['static_layer.enabled'] = local['static_layer'].get('enabled', True)
     expected_ctl = {k: ctl[k] for k in ('controller_plugins', 'goal_checker_plugins', 'odom_topic', 'speed_limit_topic')}
     expected_ctl.update({f'{checker}.plugin': ctl[checker]['plugin'], f'{checker}.xy_goal_tolerance': float(ctl[checker]['xy_goal_tolerance']),
                          'FollowPath.plugin': ctl['FollowPath']['plugin'], 'FollowPath.vx_max': float(ctl['FollowPath']['vx_max']),

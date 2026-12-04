@@ -3,6 +3,9 @@ ekf_filter_node:
     use_sim_time: false
     frequency: 50.0
     sensor_timeout: 0.2
+    predict_to_current_time: true
+    transform_time_offset: 0.0
+    transform_timeout: 0.0
     two_d_mode: false
     publish_tf: true
     publish_acceleration: false
