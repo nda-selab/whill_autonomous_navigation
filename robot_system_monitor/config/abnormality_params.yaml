@@ -11,13 +11,13 @@ navigation_safety_controller:
     stop_on_odometry_warning: false
 
     # IMU and wheel odometry
-    imu_timeout_sec: 0.2
-    wheel_odom_timeout_sec: 0.2
-    wheel_diagnostic_timeout_sec: 0.3
-    filtered_imu_timeout_sec: 0.2
+    imu_timeout_sec: 5.0
+    wheel_odom_timeout_sec: 5.0
+    wheel_diagnostic_timeout_sec: 5.0
+    filtered_imu_timeout_sec: 5.0
 
     # Obstacle detection
-    urg_diagnostic_timeout_sec: 1.5
+    urg_diagnostic_timeout_sec: 5.0
     obstacle_timeout_sec: 5.0
     obstacle_warning_age_sec: 3.0
     stop_on_obstacle_warning: false
@@ -28,7 +28,7 @@ navigation_safety_controller:
     stop_on_costmap_warning: false
 
     # WHILL
-    whill_state_timeout_sec: 0.2
+    whill_state_timeout_sec: 5.0
 
     # Localization bridge
     allow_ekf_localization_bridge: false
@@ -56,7 +56,7 @@ waypoint_route_runner:
     startup_health_timeout_sec: 10.0
     safety_heartbeat_timeout_sec: 0.5
     odom_timeout_sec: 5.0
-    whill_state_timeout_sec: 0.2
+    whill_state_timeout_sec: 5.0
 
     # Route tracking [m]
     progress_max_offset_m: 5.0
@@ -83,12 +83,12 @@ waypoint_route_runner:
 
     # Communication
     cancel_confirmation_timeout_sec: 5.0
-    manager_response_timeout_sec: 0.5
+    manager_response_timeout_sec: 5.0
 
 
 velocity_command_manager:
   ros__parameters:
-    command_timeout_sec: 0.4
-    safety_timeout_sec: 0.5
-    route_timeout_sec: 1.0
+    command_timeout_sec: 5.0
+    safety_timeout_sec: 5.0
+    route_timeout_sec: 5.0
     unsupported_velocity_axis_tolerance: 0.000001

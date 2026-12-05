@@ -68,3 +68,9 @@ ros2 topic echo /navigation/safety_status --once
 ```bash
 ros2 service call /navigation/resume std_srvs/srv/Trigger '{}'
 ```
+
+## RVizの再表示
+
+```bash
+ros2 run rviz2 rviz2 -d ~/ros2_ws/src/whill_autonomous_navigation/whill_nav2_bringup/rviz/whill_navigation.rviz
+```
