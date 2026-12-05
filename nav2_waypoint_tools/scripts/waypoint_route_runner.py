@@ -377,7 +377,7 @@ def parse_args():
     parser.add_argument('--enable-route-recovery', action='store_true', help='Retry and skip blocked optional goals with MPPI only')
     parser.add_argument('--recovery-wait', type=float, default=5.0, help='Wait between obstacle checks [s]')
     parser.add_argument('--execute', action='store_true', help='Actually send navigation or FollowPath and Spin goals')
-    parser.add_argument('--initial-speed-limit', type=float, default=0.25, help='Initial route speed limit [m/s]')
+    parser.add_argument('--initial-speed-limit', type=float, default=1.60, help='Initial route speed limit [m/s]')
     parser.add_argument('--control-point-tolerance', type=float, default=5.00, help='Position tolerance for attributed waypoints [m]')
     parser.add_argument('--max-goal-time', type=float, default=120.0, help='Per FollowPath section timeout [s]')
     parser.add_argument('--safety-resume-timeout', type=float, default=120.0, help='Explicit resume wait after a safety pause [s]')
