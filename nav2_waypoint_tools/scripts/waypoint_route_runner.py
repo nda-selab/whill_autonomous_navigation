@@ -6,7 +6,7 @@ import tty
 import argparse
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import math
 from pathlib import Path
 import sys
@@ -613,20 +613,30 @@ def main():
         if events is not None:
             events.flush()
         if args.execute:
-            log = args.results_file or args.route.expanduser().with_suffix('.results.yaml')
+            now = datetime.now(timezone.utc)
+            timestamp = now.astimezone(timezone(timedelta(hours=9))).strftime('%Y%m%d_%H%M%S_%f')
+            base_log = args.results_file or args.route.expanduser().with_suffix('.results.yaml')
+            base_log = Path(base_log).expanduser().resolve()
+            log = base_log.with_name(f'{base_log.stem}_{timestamp}{base_log.suffix}')
             report = {
-                'timestamp_utc': datetime.now(timezone.utc).isoformat(),
+                'timestamp_utc': now.isoformat(),
+                'timestamp_jst': now.astimezone(timezone(timedelta(hours=9))).isoformat(),
                 'route': str(args.route),
                 'start_waypoint': args.start_waypoint,
                 'initial_speed_limit': args.initial_speed_limit,
                 'results': results,
             }
-            log = Path(log).expanduser().resolve()
             # Result file must never overwrite route or source map.
-            if log not in {args.route.expanduser().resolve(), map_file}:
-                log.parent.mkdir(parents=True, exist_ok=True)
-                with log.open('w', encoding='utf-8') as file:
-                    yaml.safe_dump(report, file, sort_keys=False, allow_unicode=True)
+            if base_log not in {args.route.expanduser().resolve(), map_file}:
+                try:
+                    log.parent.mkdir(parents=True, exist_ok=True)
+                    with log.open('x', encoding='utf-8') as file:
+                        yaml.safe_dump(report, file, sort_keys=False, allow_unicode=True)
+                    print(f'Results saved: {log}')
+                except OSError as error:
+                    print(f'Failed to save results: {error}', file=sys.stderr)
+            else:
+                print('Invalid results file path', file=sys.stderr)
         nav.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
