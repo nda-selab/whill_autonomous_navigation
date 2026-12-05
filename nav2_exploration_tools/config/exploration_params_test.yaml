@@ -1,0 +1,30 @@
+exploration_runner:
+  ros__parameters:
+
+    # Coordinate frames
+    global_frame: odom
+    robot_base_frame: base_link
+
+    # Exploration
+    exploration_heading_deg: 0.0
+    exploration_radius_m: 80.0
+    max_travel_distance_m: 160.0
+    max_exploration_time_sec: 600.0
+
+    # Local planning
+    lookahead_distance_m: 4.0
+    heading_search_range_deg: 60.0
+    planning_frequency_hz: 2.0
+    path_resolution_m: 0.10
+
+    # Trajectory recording
+    trajectory_record_interval_m: 0.25
+
+    # Return to home
+    return_goal_tolerance_m: 0.50
+    return_on_blocked: true
+    restore_initial_orientation: false
+
+    # Velocity
+    exploration_speed_limit_mps: 0.25
+    return_speed_limit_mps: 0.25

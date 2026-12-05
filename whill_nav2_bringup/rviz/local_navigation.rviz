@@ -31,13 +31,13 @@ Visualization Manager:
       Draw Behind: false
       Use Timestamp: false
       Topic:
-        Value: /costmap/costmap
+        Value: /local_costmap/costmap
         Depth: 1
         Durability Policy: Transient Local
         Reliability Policy: Reliable
         History Policy: Keep Last
       Update Topic:
-        Value: /costmap/costmap_updates
+        Value: /local_costmap/costmap_updates
         Depth: 5
         Durability Policy: Volatile
         Reliability Policy: Reliable
@@ -48,7 +48,7 @@ Visualization Manager:
       Color: 25; 255; 0
       Alpha: 1
       Topic:
-        Value: /costmap/published_footprint
+        Value: /local_costmap/published_footprint
         Durability Policy: Volatile
         Reliability Policy: Reliable
         Depth: 5
