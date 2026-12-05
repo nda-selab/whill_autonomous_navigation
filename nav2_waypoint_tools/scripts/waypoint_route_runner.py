@@ -614,8 +614,13 @@ def main():
             events.flush()
         if args.execute:
             log = args.results_file or args.route.expanduser().with_suffix('.results.yaml')
-            report = {'timestamp_utc': datetime.now(timezone.utc).isoformat(),
-                      'route': str(args.route), 'results': results}
+            report = {
+                'timestamp_utc': datetime.now(timezone.utc).isoformat(),
+                'route': str(args.route),
+                'start_waypoint': args.start_waypoint,
+                'initial_speed_limit': args.initial_speed_limit,
+                'results': results,
+            }
             log = Path(log).expanduser().resolve()
             # Result file must never overwrite route or source map.
             if log not in {args.route.expanduser().resolve(), map_file}:
