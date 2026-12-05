@@ -151,6 +151,8 @@ local_costmap:
           marking: true
           clearing: false
           obstacle_range: 8.0
+          min_obstacle_height: -100.0
+          max_obstacle_height: 100.0
           expected_update_rate: 0.5
           observation_persistence: 0.0
           clear_after_reading: true
@@ -178,8 +180,8 @@ local_costmap:
           marking: true
           clearing: false
           obstacle_range: 4.0
-          min_obstacle_height: -1.5
-          max_obstacle_height: 3.0
+          min_obstacle_height: -100.0
+          max_obstacle_height: 100.0
           expected_update_rate: 0.5
           observation_persistence: 0.0
           clear_after_reading: true
@@ -207,8 +209,8 @@ local_costmap:
           marking: true
           clearing: false
           obstacle_range: 1.6
-          min_obstacle_height: -1.5
-          max_obstacle_height: 3.0
+          min_obstacle_height: -100.0
+          max_obstacle_height: 100.0
           expected_update_rate: 0.5
           observation_persistence: 0.0
           clear_after_reading: true
@@ -236,8 +238,8 @@ local_costmap:
           marking: true
           clearing: false
           obstacle_range: 1.6
-          min_obstacle_height: -1.5
-          max_obstacle_height: 3.0
+          min_obstacle_height: -100.0
+          max_obstacle_height: 100.0
           expected_update_rate: 0.5
           observation_persistence: 0.0
           clear_after_reading: true
