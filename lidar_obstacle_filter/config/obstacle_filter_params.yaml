@@ -17,6 +17,6 @@ urg_side_obstacle_filter:
     obstacle_min_height: 0.05
     obstacle_max_height: 0.40
     min_cluster_points: 2
-    sensor_timeout_sec: 0.6
-    tf_timeout_sec: 0.2
+    sensor_timeout_sec: 5.0
+    tf_timeout_sec: 5.0
     max_scan_range: 1.6
