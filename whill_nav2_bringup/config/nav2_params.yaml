@@ -155,7 +155,7 @@ local_costmap:
           observation_persistence: 0.0
           clear_after_reading: true
           filter: "voxel"
-          voxel_min_points: 2
+          voxel_min_points: 5
       
       urg_front_layer:
         plugin: "spatio_temporal_voxel_layer/SpatioTemporalVoxelLayer"
@@ -177,12 +177,14 @@ local_costmap:
           sensor_frame: laser_front
           marking: true
           clearing: false
-          obstacle_range: 1.0
+          obstacle_range: 4.0
+          min_obstacle_height: -1.5
+          max_obstacle_height: 3.0
           expected_update_rate: 0.5
           observation_persistence: 0.0
           clear_after_reading: true
           filter: "voxel"
-          voxel_min_points: 2
+          voxel_min_points: 5
 
       urg_left_layer:
         plugin: "spatio_temporal_voxel_layer/SpatioTemporalVoxelLayer"
@@ -204,12 +206,14 @@ local_costmap:
           sensor_frame: laser_left
           marking: true
           clearing: false
-          obstacle_range: 1.0
+          obstacle_range: 1.6
+          min_obstacle_height: -1.5
+          max_obstacle_height: 3.0
           expected_update_rate: 0.5
           observation_persistence: 0.0
           clear_after_reading: true
           filter: "voxel"
-          voxel_min_points: 2
+          voxel_min_points: 5
 
       urg_right_layer:
         plugin: "spatio_temporal_voxel_layer/SpatioTemporalVoxelLayer"
@@ -231,12 +235,14 @@ local_costmap:
           sensor_frame: laser_right
           marking: true
           clearing: false
-          obstacle_range: 1.0
+          obstacle_range: 1.6
+          min_obstacle_height: -1.5
+          max_obstacle_height: 3.0
           expected_update_rate: 0.5
           observation_persistence: 0.0
           clear_after_reading: true
           filter: "voxel"
-          voxel_min_points: 2
+          voxel_min_points: 5
 
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
