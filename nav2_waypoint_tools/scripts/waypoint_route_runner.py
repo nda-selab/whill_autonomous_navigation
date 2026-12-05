@@ -369,6 +369,7 @@ def check_position_goal_checker(params_file):
 def parse_args():
     parser = argparse.ArgumentParser(description='Safe map-based waypoint route execution')
     parser.add_argument('--route', type=Path, required=True, help='Saved YAML route')
+    parser.add_argument('--start-waypoint', type=str, default=None, help='Waypoint ID to start the mission from')
     parser.add_argument('--map-yaml', type=Path, required=True, help='Static occupancy map YAML')
     parser.add_argument('--nav2-params', type=Path, required=True, help='Nav2 parameters YAML')
     parser.add_argument('--abnormality-params', type=Path, default=None, help='Unified abnormality parameters YAML')
@@ -433,12 +434,39 @@ def runner_ros_args(args):
     ]
 
 
+def select_start_waypoint(route, args):
+    if args.start_waypoint is None:
+        return route
+    try:
+        start_index = route.index(args.start_waypoint)
+    except ValueError as error:
+        raise SystemExit(f'Invalid --start-waypoint: {error}') from error
+    # Inherit the latest speed limit before the selected waypoint.
+    previous_speed_limit = next(
+        (wp.speed_limit_mps for wp in reversed(route.waypoints[:start_index])
+         if wp.speed_limit_mps is not None),
+        None,
+    )
+    if previous_speed_limit is not None:
+        args.initial_speed_limit = min(args.initial_speed_limit, previous_speed_limit)
+    # Keep only the selected waypoint and subsequent waypoints.
+    original_count = len(route.waypoints)
+    route.waypoints = route.waypoints[start_index:]
+    route.validate(require_goals=True)
+    print(f'Start waypoint: {args.start_waypoint}')
+    print(f'Excluded preceding waypoints: {start_index}')
+    print(f'Selected route: {len(route.waypoints)}/{original_count} points')
+    print(f'Effective initial speed limit: {args.initial_speed_limit:.2f} m/s')
+    return route
+
+
 def main():
     args = parse_args()
     map_file = args.map_yaml.expanduser().resolve()
     params_file = args.nav2_params.expanduser().resolve()
     route = load_route(args.route, str(map_file))
     route.validate(require_goals=True)
+    route = select_start_waypoint(route, args)
     if args.execute and any(w.wait_for_input for w in route.waypoints):
         if not sys.stdin.isatty():
             raise RuntimeError(
@@ -447,6 +475,11 @@ def main():
     grid = load_grid_map(map_file)
     footprint = load_footprint(params_file)
     filtered, skipped = filter_unsafe_route(route, grid, footprint, args.clearance)
+    if args.start_waypoint is not None:
+        if not any(w.id == args.start_waypoint for w in filtered.waypoints):
+            raise ValueError(
+                f'Start waypoint {args.start_waypoint} was excluded by static filtering'
+            )
     if any(protected(w) and w.id in {entry['id'] for entry in skipped} for w in route.waypoints):
         raise ValueError('Static filtering excluded a protected waypoint')
     print(f'Route: {len(route.waypoints)} points; map-safe: {len(filtered.waypoints)}; skipped: {len(skipped)}')
