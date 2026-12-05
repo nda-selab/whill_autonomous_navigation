@@ -38,7 +38,7 @@ controller_server:
       model_dt: 0.10
       batch_size: 400
       iteration_count: 1
-      vx_max: 1.50
+      vx_max: 0.5
       vx_min: -0.15
       vy_max: 0.0
       wz_max: 0.5
