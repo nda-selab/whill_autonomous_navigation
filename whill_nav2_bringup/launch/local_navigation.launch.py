@@ -1,7 +1,5 @@
-from pathlib import Path
-import yaml
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, TimerAction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
 from launch.conditions import IfCondition, LaunchConfigurationEquals
 from launch.launch_description_sources import AnyLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
@@ -19,64 +17,31 @@ def include_launch(package, *path, arguments=None, condition=None):
     )
 
 
-def create_local_costmap(context):
-    # Load the existing Nav2 costmap parameters.
-    params_file = Path(
-        LaunchConfiguration('nav2_params_file').perform(context)
-    )
-    config = yaml.safe_load(params_file.read_text(encoding='utf-8'))
-    params = config['local_costmap']['local_costmap']['ros__parameters']
-
-    # Configure a map-independent rolling costmap.
-    params['use_sim_time'] = False
-    params['global_frame'] = 'odom'
-    params['robot_base_frame'] = 'base_link'
-    params['rolling_window'] = True
-
-    # Remove the prior-map dependency.
-    params['plugins'] = [
-        plugin for plugin in params['plugins']
-        if plugin != 'static_layer'
-    ]
-    params.pop('static_layer', None)
-
-    costmap = Node(
-        package='nav2_costmap_2d',
-        executable='nav2_costmap_2d',
-        output='screen',
-        parameters=[params],
-    )
-
-    costmap_lifecycle = Node(
-        package='nav2_lifecycle_manager',
-        executable='lifecycle_manager',
-        name='lifecycle_manager_costmap',
-        output='screen',
-        parameters=[{
-            'use_sim_time': False,
-            'autostart': True,
-            'node_names': ['/costmap/costmap'],
-            'bond_timeout': 0.0,
-        }],
-    )
-
-    return [costmap, costmap_lifecycle]
-
-
 def generate_launch_description():
     package = 'whill_nav2_bringup'
     share = FindPackageShare(package)
     mode = LaunchConfiguration('localization_mode')
+    nav2_params = LaunchConfiguration('nav2_params_file')
+    abnormality_params = LaunchConfiguration('abnormality_params_file')
+    velocity_params = LaunchConfiguration('velocity_command_manager_params_file')
 
     # ==========================================================
-    # Sensors and static TF
+    # WHILL, sensors and static TF
     # ==========================================================
-    static_tf = include_launch(package, 'launch', 'components', 'static_tf.launch.py')
-    ouster = include_launch(package, 'launch', 'components', 'os2_64.launch.py')
-    urg = include_launch(package, 'launch', 'components', 'urg.launch.py')
     whill_driver = include_launch(
         'whill_bringup', 'launch', 'whill_launch.py',
-        condition=LaunchConfigurationEquals('localization_mode', 'ekf'),
+    )
+
+    static_tf = include_launch(
+        package, 'launch', 'components', 'static_tf.launch.py',
+    )
+
+    ouster = include_launch(
+        package, 'launch', 'components', 'os2_64.launch.py',
+    )
+
+    urg = include_launch(
+        package, 'launch', 'components', 'urg.launch.py',
     )
 
     # ==========================================================
@@ -113,6 +78,64 @@ def generate_launch_description():
     ]
 
     # ==========================================================
+    # System health and safety monitoring
+    # ==========================================================
+    system_health_monitor = Node(
+        package='robot_system_monitor',
+        executable='system_health_monitor.py',
+        name='system_health_monitor',
+        output='screen',
+        parameters=[
+            abnormality_params,
+            {
+                'localization_mode': mode,
+                'use_sim_time': False,
+            },
+        ],
+    )
+
+    navigation_safety_controller = Node(
+        package='robot_system_monitor',
+        executable='navigation_safety_controller.py',
+        name='navigation_safety_controller',
+        output='screen',
+        parameters=[
+            abnormality_params,
+            {
+                'localization_mode': mode,
+                'use_sim_time': False,
+            },
+        ],
+    )
+
+    # ==========================================================
+    # Velocity command management
+    # ==========================================================
+    velocity_command_manager = Node(
+        package='velocity_command_manager',
+        executable='velocity_command_manager.py',
+        name='velocity_command_manager',
+        output='screen',
+        parameters=[
+            velocity_params,
+            abnormality_params,
+            {'use_sim_time': False},
+        ],
+    )
+
+    # ==========================================================
+    # Nav2 navigation without a prior map
+    # ==========================================================
+    navigation = include_launch(
+        package, 'launch', 'components', 'whill_navigation.launch.py',
+        arguments={
+            'params_file': nav2_params,
+            'use_sim_time': 'false',
+            'autostart': 'true',
+        },
+    )
+
+    # ==========================================================
     # Visualization
     # ==========================================================
     rviz = Node(
@@ -138,13 +161,27 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'nav2_params_file',
             default_value=PathJoinSubstitution([
-                share, 'config', 'nav2_params.yaml',
+                share, 'config', 'nav2_exploration_params.yaml',
+            ]),
+        ),
+        DeclareLaunchArgument(
+            'abnormality_params_file',
+            default_value=PathJoinSubstitution([
+                FindPackageShare('robot_system_monitor'),
+                'config', 'abnormality_params.yaml',
+            ]),
+        ),
+        DeclareLaunchArgument(
+            'velocity_command_manager_params_file',
+            default_value=PathJoinSubstitution([
+                FindPackageShare('velocity_command_manager'),
+                'config', 'velocity_command_manager_params.yaml',
             ]),
         ),
         DeclareLaunchArgument('use_rviz', default_value='true'),
 
-        static_tf,
         whill_driver,
+        static_tf,
         ouster,
         urg,
 
@@ -155,7 +192,10 @@ def generate_launch_description():
 
         TimerAction(period=10.0, actions=[
             *obstacle_filters,
-            OpaqueFunction(function=create_local_costmap),
+            system_health_monitor,
+            navigation_safety_controller,
+            velocity_command_manager,
+            navigation,
         ]),
 
         TimerAction(period=13.0, actions=[
