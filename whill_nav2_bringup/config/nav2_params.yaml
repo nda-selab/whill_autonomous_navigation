@@ -38,7 +38,7 @@ controller_server:
       model_dt: 0.10
       batch_size: 400
       iteration_count: 1
-      vx_max: 0.5
+      vx_max: 2.5
       vx_min: -0.15
       vy_max: 0.0
       wz_max: 0.5
@@ -47,8 +47,8 @@ controller_server:
       wz_std: 0.30
       temperature: 0.3
       gamma: 0.015
-      max_robot_pose_search_dist: 3.0
-      prune_distance: 4.0
+      max_robot_pose_search_dist: 1.0
+      prune_distance: 1.0
       transform_tolerance: 0.2
       reset_period: 1.0
       regenerate_noises: false
