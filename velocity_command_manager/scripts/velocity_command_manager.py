@@ -33,7 +33,8 @@ class VelocityCommandManager(Node):
         self.route_timeout = declare_required_float(self, 'route_timeout_sec')
         self.axis_tolerance = declare_required_float(self, 'unsupported_velocity_axis_tolerance', allow_zero=True)
         self.declare_parameter('publish_frequency', 20.0)
-        self.declare_parameter('max_forward_speed', 0.25)
+        self.declare_parameter('max_forward_speed', 0
+        2.50)
         self.declare_parameter('max_reverse_speed', 0.15)
         self.declare_parameter('max_angular_speed', 0.5)
         self.declare_parameter(
