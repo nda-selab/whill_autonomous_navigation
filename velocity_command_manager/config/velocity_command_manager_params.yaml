@@ -9,7 +9,7 @@ velocity_command_manager:
     max_reverse_speed: 0.15
     max_angular_speed: 0.5
 
-    route_speed_limit: 1.60
+    route_speed_limit: 2.50
     route_hold: true
     require_route_control: true
     route_session: ""
