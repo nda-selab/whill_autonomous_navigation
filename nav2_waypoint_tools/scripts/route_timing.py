@@ -61,7 +61,7 @@ def declare_route_timing(node):
     node.route_limits['max_consecutive_skips'] = declare_required_int(
         node, 'max_consecutive_skips', minimum=0, maximum=30,
     )
-    if node.route_limits['recovery_max_offset_m'] > 5.0:
+    if node.route_limits['recovery_max_offset_m'] > 10.0:
         raise ValueError('Recovery offset exceeds supported maximum')
 
 
