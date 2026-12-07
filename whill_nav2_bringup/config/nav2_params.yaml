@@ -52,7 +52,10 @@ controller_server:
       transform_tolerance: 0.2
       reset_period: 1.0
       regenerate_noises: false
-      visualize: false
+      visualize: true
+      TrajectoryVisualizer:
+        trajectory_step: 10
+        time_step: 3
       critics:
         - ConstraintCritic
         - CostCritic
