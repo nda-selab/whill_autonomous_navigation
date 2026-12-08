@@ -1,8 +1,8 @@
 # WHILL Nav2 Bringup
 
-## 自律移動システムの起動
+## 既知環境下における自律移動
 
-SLAMベース
+自律移動システムの起動
 ```bash
 ros2 launch whill_nav2_bringup autonomous_navigation.launch.py \
   localization_mode:=slam \
@@ -12,50 +12,46 @@ ros2 launch whill_nav2_bringup autonomous_navigation.launch.py \
   web_monitor_route_yaml:="$HOME/data/selab/nav2_map_csf/waypoints.yaml" \
   web_monitor_enable_costmap:=true  
 ```
-
-EKFベース
-```bash
-ros2 launch whill_nav2_bringup autonomous_navigation.launch.py \
-  localization_mode:=ekf \
-  prior_2d_map:=/path/to/map.yaml \
-  prior_3d_map:=/path/to/map.ply \
-  enable_web_monitor:=true \
-  web_monitor_route_yaml:="$HOME/data/selab/nav2_map_csf/waypoints.yaml" \
-  web_monitor_enable_costmap:=true  
-```
-
-- 起動後，RVizの「2D Pose Estimate」からロボットの初期位置・姿勢を設定する．
-- `map → odom`のTFが配信され，Nav2の自己位置が正常に取得できることを確認してから自律走行を開始する．
+- EKFモードの場合は`localization_mode:=ekf`に変更
+- 起動後，RVizの「2D Pose Estimate」からロボットの初期位置・姿勢を設定
+- `map → odom`のTFが配信され，Nav2の自己位置が正常に取得できることを確認してから自律走行を開始
 
 
-## 属性付き経路による走行
-
-SLAMベース
+属性付き経路による走行
 ```bash
 ros2 run nav2_waypoint_tools waypoint_route_runner.py \
   --route "/path/to/waypoints.yaml" \
   --map-yaml "/path/to/map.yaml" \
   --nav2-params "$(ros2 pkg prefix --share whill_nav2_bringup)/config/nav2_params.yaml" \
-  --execute \
   --enable-route-recovery \
   --localization-mode slam \
   --initial-speed-limit 0.25 \
-  --max-goal-time 600.0
+  --max-goal-time 600.0 \
+  --execute \
+```
+- EKFモードの場合は`--localization_mode ekf`に変更，`--ekf-3d`を追加
+
+---
+
+## 未知環境下における自律移動
+
+自律移動システムの起動
+```bash
+ros2 launch whill_nav2_bringup local_navigation.launch.py \
+  localization_mode:=slam \
+  use_rviz:=true
 ```
 
-EKFベース
+探索自律走行の実行
 ```bash
-ros2 run nav2_waypoint_tools waypoint_route_runner.py \
-  --route "/path/to/waypoints.yaml" \
-  --map-yaml "/path/to/map.yaml" \
-  --nav2-params "$(ros2 pkg prefix --share whill_nav2_bringup)/config/nav2_params.yaml" \
-  --execute \
-  --enable-route-recovery \
-  --localization-mode ekf \
-  --ekf-3d \
+ros2 run nav2_waypoint_tools exploration_runner.py \
+  --heading-deg 0.0 \
+  --exploration-radius 5.0 \
   --initial-speed-limit 0.25 \
-  --max-goal-time 600.0
+  --execute
 ```
+
+---
 
 ## 安全状態の確認
 
