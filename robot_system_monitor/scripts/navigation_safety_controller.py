@@ -91,29 +91,6 @@ class NavigationSafetyController(Node):
             timeout=obstacle_timeout, qos=sensor_qos) for topic, frame in (
                 ('/ouster/obstacles', 'os_lidar'), ('/urg_front/obstacles', 'laser_front'),
                 ('/urg_left/obstacles', 'base_footprint'), ('/urg_right/obstacles', 'base_footprint')))
-        bridge_enabled = declare_required_bool(self, 'allow_ekf_localization_bridge')
-        budget_values = [
-            declare_required_float(self, name, allow_zero=True)
-            for name in (
-                'bridge_max_age_sec',
-                'bridge_max_distance_m',
-                'bridge_max_rotation_rad',
-                'bridge_max_xy_std_m',
-                'bridge_max_yaw_std_rad',
-            )
-        ]
-        limits = None
-        if bridge_enabled:
-            if self.mode != 'ekf':
-                raise ValueError('Localization bridge is restricted to EKF mode')
-            limits = BridgeLimits(*budget_values)
-            if limits.max_age_sec <= localization_timeout:
-                raise ValueError('Bridge age must exceed the strict localization timeout')    
-        localization = LocalizationSafetyGate(
-            self, localization_timeout, limits,
-            bridge_odom_max_gap=bridge_odom_max_gap,
-            bridge_tf_timeout=bridge_tf_timeout,
-        )
         odometry = RobotMotionMonitor(self, timeout=odom_timeout)
         costmap = CostmapHealthGate(self, timeout=costmap_timeout)
         input_gates = localization_input_gates(
