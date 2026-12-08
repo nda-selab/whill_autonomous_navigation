@@ -27,9 +27,9 @@ ros2 run nav2_waypoint_tools waypoint_route_runner.py \
   --localization-mode slam \
   --initial-speed-limit 0.25 \
   --max-goal-time 600.0 \
-  --execute \
+  --execute
 ```
-- EKFモードの場合は`--localization_mode ekf`に変更，`--ekf-3d`を追加
+- EKFモードの場合は，`--localization-mode ekf`に変更して`--ekf-3d`を追加
 
 ---
 
