@@ -96,11 +96,11 @@ controller_server:
         inflation_layer_name: ""
       CostCritic:
         enabled: true
-        consider_footprint: true
         cost_weight: 3.81
         cost_power: 1
         collision_cost: 1000000.0
         critical_cost: 300.0
+        consider_footprint: true
         near_goal_distance: 0.5
         inflation_layer_name: ""
       PathAlignCritic:

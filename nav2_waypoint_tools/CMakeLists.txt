@@ -10,6 +10,7 @@ install(DIRECTORY
 )
 
 install(PROGRAMS
+  scripts/exploration_runner.py
   scripts/trajectory_to_waypoints.py
   scripts/waypoint_editor.py
   scripts/waypoint_route_runner.py

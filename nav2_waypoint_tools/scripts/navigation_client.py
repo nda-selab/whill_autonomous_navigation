@@ -32,7 +32,6 @@ class RouteNavigator(Node):
 
     def wait_until_active(self):
         nodes = (
-            '/map_server',
             '/controller_server',
             '/behavior_server',
             '/velocity_smoother',

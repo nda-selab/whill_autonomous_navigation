@@ -161,7 +161,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'nav2_params_file',
             default_value=PathJoinSubstitution([
-                share, 'config', 'nav2_params.yaml',
+                share, 'config', 'nav2_exploration_params.yaml',
             ]),
         ),
         DeclareLaunchArgument(
