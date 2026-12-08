@@ -34,7 +34,7 @@ controller_server:
     FollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
       motion_model: "DiffDrive"
-      time_steps: 56
+      time_steps: 80
       model_dt: 0.05
       batch_size: 1000
       iteration_count: 1
@@ -47,8 +47,8 @@ controller_server:
       wz_std: 0.40
       temperature: 0.3
       gamma: 0.015
-      max_robot_pose_search_dist: 5.0 # 1.0
-      prune_distance: 1.5
+      max_robot_pose_search_dist: 5.0
+      prune_distance: 6.0
       transform_tolerance: 0.1
       enforce_path_inversion: false
       inversion_xy_tolerance: 0.2
@@ -59,8 +59,6 @@ controller_server:
       TrajectoryVisualizer:
         trajectory_step: 5
         time_step: 3
-      pulish_optimal_trajectory: true
-      publish_critics_stats: true
       critics:
         - ConstraintCritic
         - GoalAngleCritic
@@ -121,12 +119,13 @@ controller_server:
         threshold_to_consider: 0.5
         offset_from_furthest: 4
         max_angle_to_furthest: 0.785398
-        forward_preference: true
+        forward_preference: false
       PathFollowCritic:
         enabled: true
-        cost_weight: 5.0
+        cost_weight: 10.0
         cost_power: 1
-        threshold_to_consider: 0.5
+        offset_from_furthest: 6
+        threshold_to_consider: 1.4
       PreferForwardCritic:
         enabled: true
         cost_weight: 5.0
