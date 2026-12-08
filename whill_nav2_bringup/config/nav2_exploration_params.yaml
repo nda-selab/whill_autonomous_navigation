@@ -33,13 +33,13 @@ controller_server:
       model_dt: 0.05
       batch_size: 1000
       iteration_count: 1
-      vx_max: 1.6
+      vx_max: 0.25
       vx_min: -0.15
       vy_max: 0.0
       wz_max: 0.5
-      vx_std: 0.20
+      vx_std: 0.10
       vy_std: 0.20
-      wz_std: 0.40
+      wz_std: 0.20
       temperature: 0.3
       gamma: 0.015
       max_robot_pose_search_dist: 5.0
