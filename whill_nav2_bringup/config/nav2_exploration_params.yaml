@@ -29,17 +29,18 @@ controller_server:
     FollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
       motion_model: "DiffDrive"
-      time_steps: 56
-      model_dt: 0.05
+      time_steps: 150
+      model_dt: 0.10
       batch_size: 1000
       iteration_count: 1
+      retry_attempt_limit: 3
       vx_max: 0.25
       vx_min: -0.15
       vy_max: 0.0
       wz_max: 0.5
       vx_std: 0.10
       vy_std: 0.20
-      wz_std: 0.20
+      wz_std: 0.30
       temperature: 0.3
       gamma: 0.015
       max_robot_pose_search_dist: 5.0
@@ -86,7 +87,7 @@ controller_server:
         repulsion_weight: 1.5
         cost_power: 1
         collision_cost: 100000.0
-        collision_margin_distance: 0.10
+        collision_margin_distance: 0.20
         near_goal_distance: 0.5
         inflation_layer_name: ""
       CostCritic:
@@ -100,7 +101,7 @@ controller_server:
         inflation_layer_name: ""
       PathAlignCritic:
         enabled: false
-        cost_weight: 10.0
+        cost_weight: 5.0
         cost_power: 1
         threshold_to_consider: 0.5
         offset_from_furthest: 20
@@ -117,7 +118,7 @@ controller_server:
         forward_preference: false
       PathFollowCritic:
         enabled: true
-        cost_weight: 10.0
+        cost_weight: 5.0
         cost_power: 1
         offset_from_furthest: 6
         threshold_to_consider: 1.4
