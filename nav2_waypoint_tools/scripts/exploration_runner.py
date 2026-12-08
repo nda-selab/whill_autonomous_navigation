@@ -275,43 +275,36 @@ def main():
 
         while rclpy.ok():
             completed = nav.task_complete()
-
             require_healthy(gate, 'Exploration interrupted')
-
             if manager.safety_latched:
                 raise RuntimeError('Safety stop latched')
-
             pose = current_pose(nav, buffer)
             record_pose(trajectory, pose)
-
             radius = distance(home, pose)
-
             if time.monotonic() - last_report >= 1.0:
                 print(
                     f'Exploring: {radius:.2f} / '
                     f'{args.exploration_radius:.2f} m',
                     flush=True,
                 )
-
                 trajectory_pub.publish(
                     make_path(nav, trajectory, frame_id='odom')
                 )
-
                 last_report = time.monotonic()
-
             if radius >= args.exploration_radius:
                 manager.set_hold(True)
-
                 if not nav.cancel_and_confirm():
                     raise RuntimeError('Exploration cancellation failed')
-
                 break
-
             if completed:
+                manager.set_hold(True)
+                status = nav.result_status()
                 raise RuntimeError(
-                    'Exploration ended before reaching the radius'
+                    f'Exploration ended before reaching the radius: '
+                    f'status={status}, '
+                    f'radius={radius:.3f}/{args.exploration_radius:.3f} m, '
+                    f'pose=({pose[0]:.3f}, {pose[1]:.3f}, {pose[2]:.3f})'
                 )
-
             if time.monotonic() - started >= args.max_goal_time:
                 raise RuntimeError('Exploration timeout')
 
