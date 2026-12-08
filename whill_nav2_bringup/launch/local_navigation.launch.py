@@ -103,6 +103,7 @@ def generate_launch_description():
             abnormality_params,
             {
                 'localization_mode': mode,
+                'use_prior_map': False,
                 'use_sim_time': False,
             },
         ],

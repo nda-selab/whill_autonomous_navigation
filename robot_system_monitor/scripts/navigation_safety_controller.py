@@ -14,11 +14,9 @@ from sensor_msgs.msg import PointCloud2
 from robot_system_monitor.health import UrgHealthGate, RobotMotionMonitor, WhillMotionMonitor, StampedInputGate, localization_input_gates
 from robot_system_monitor.safety_client import TOPIC, STATUS, safety_qos
 from robot_system_monitor.timing_parameters import declare_required_float, declare_required_bool
-from robot_system_monitor.localization_safety import LocalizationSafetyGate
 from robot_system_monitor.abnormality_detection import (
     SafetyPolicy,
     GateAssessment,
-    BridgeLimits,
     costmap_failure_reasons,
     source_age_warning_reason,
 )
@@ -88,14 +86,11 @@ class NavigationSafetyController(Node):
         filtered_imu_timeout = declare_required_float(self, 'filtered_imu_timeout_sec')
         obstacle_timeout = declare_required_float(self, 'obstacle_timeout_sec')
         costmap_timeout = declare_required_float(self, 'costmap_timeout_sec')
-        bridge_odom_max_gap = declare_required_float(self, 'bridge_odom_max_gap_sec')
-        bridge_tf_timeout = declare_required_float(self, 'bridge_tf_timeout_sec')
         obstacles = tuple(StampedInputGate(self, PointCloud2, topic,
             lambda msg, frame=frame: None if msg.header.frame_id == frame else 'unexpected obstacle frame',
             timeout=obstacle_timeout, qos=sensor_qos) for topic, frame in (
                 ('/ouster/obstacles', 'os_lidar'), ('/urg_front/obstacles', 'laser_front'),
                 ('/urg_left/obstacles', 'base_footprint'), ('/urg_right/obstacles', 'base_footprint')))
-        localization_timeout = declare_required_float(self, 'localization_stop_timeout_sec')
         bridge_enabled = declare_required_bool(self, 'allow_ekf_localization_bridge')
         budget_values = [
             declare_required_float(self, name, allow_zero=True)
@@ -138,11 +133,6 @@ class NavigationSafetyController(Node):
             return SourceAgeWarningGate(
                 self, name, get_stamp, age, stop,
             )
-        localization_warning = warning_gate(
-            'localization', '/alignment_status',
-            lambda: localization.last_stamp,
-            localization_timeout,
-        )
         odometry_warning = warning_gate(
             'odometry', '/odom_nav',
             lambda: odometry.last_stamp,
@@ -179,7 +169,6 @@ class NavigationSafetyController(Node):
             *input_gates,
             *obstacles,
             costmap,
-            localization_warning,
             odometry_warning,
             *obstacle_warnings,
             costmap_warning,

@@ -196,6 +196,7 @@ def generate_launch_description():
             LaunchConfiguration('abnormality_params_file'),
             {
             'localization_mode': LaunchConfiguration('localization_mode'),
+            'use_prior_map': True,
             'use_sim_time': ParameterValue(LaunchConfiguration('use_sim_time'), value_type=bool),
             }
         ],

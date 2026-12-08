@@ -19,7 +19,6 @@ class SystemHealthMonitor(Node):
         mode = self.declare_parameter('localization_mode', 'slam').value
         if mode not in ('slam', 'ekf'):
             raise ValueError('Invalid localization mode')
-        self.warning_age = declare_required_float(self, 'localization_warning_age_sec')
         self.receive_timeout = declare_required_float(self, 'diagnostic_receive_timeout_sec')
         command_timeout = declare_required_float(self, 'velocity_command_warning_timeout_sec')
         status_timeout = declare_required_float(self, 'velocity_manager_status_timeout_sec')
@@ -31,7 +30,7 @@ class SystemHealthMonitor(Node):
             axis_tolerance=axis_tolerance,
         )
         self.latest = {}
-        self.topics = ['/alignment_status', '/urg_obstacle_filter/status']
+        self.topics = ['/urg_obstacle_filter/status']
         if mode == 'ekf':
             self.topics.append('/wheel_odometry/diagnostics')
         qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=1,
@@ -54,7 +53,6 @@ class SystemHealthMonitor(Node):
         stamp = Time.from_msg(msg.header.stamp).nanoseconds
         source_age = (now_ns - stamp) * 1e-9
         expected = {
-            '/alignment_status': {'lidar_localization_ros2/alignment'},
             '/urg_obstacle_filter/status': {'urg_obstacle_filter/left', 'urg_obstacle_filter/right'},
             '/wheel_odometry/diagnostics': {'whill_wheel_odometry/input'},
         }[topic]
@@ -68,9 +66,6 @@ class SystemHealthMonitor(Node):
         if receive_age > self.receive_timeout:
             level = DiagnosticStatus.STALE
             reasons.append('diagnostic reception stale')
-        if topic == '/alignment_status' and (stamp <= 0 or source_age < 0 or source_age > self.warning_age):
-            level = max(level, DiagnosticStatus.WARN)
-            reasons.append('localization observation age warning')
         if level != DiagnosticStatus.OK and upstream:
             reasons.extend(s.message for s in upstream if diagnostic_level(s) != DiagnosticStatus.OK)
         values = {'receive_age_sec': f'{receive_age:.3f}',
