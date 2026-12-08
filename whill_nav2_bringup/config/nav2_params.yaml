@@ -38,7 +38,7 @@ controller_server:
       model_dt: 0.05
       batch_size: 1000
       iteration_count: 1
-      vx_max: 2.50 # 2.50
+      vx_max: 1.60
       vx_min: -0.15
       vy_max: 0.0
       wz_max: 0.5
@@ -85,7 +85,7 @@ controller_server:
         cost_power: 1
         threshold_to_consider: 1.4
       ObstaclesCritic:
-        enabled: false
+        enabled: true
         consider_footprint: true
         critical_weight: 20.0
         repulsion_weight: 1.5
@@ -314,7 +314,7 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: false
     feedback: "OPEN_LOOP"
-    max_velocity: [2.50, 0.0, 0.5]
+    max_velocity: [1.00, 0.0, 0.5]
     min_velocity: [-0.15, 0.0, -0.5]
     max_accel: [1.0, 0.0, 0.5]
     max_decel: [-1.0, 0.0, -0.5]
