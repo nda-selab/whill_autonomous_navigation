@@ -139,7 +139,6 @@ class NavigationSafetyController(Node):
             costmap_timeout,
         )
         self.policy = SafetyPolicy((
-            localization,
             UrgHealthGate(self, timeout=urg_diagnostic_timeout),
             odometry,
             WhillMotionMonitor(self, timeout=whill_state_timeout),
