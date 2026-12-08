@@ -62,26 +62,28 @@ def record_pose(trajectory, pose, interval=0.25):
         trajectory.append(pose)
 
 
-def return_poses(trajectory):
+def return_poses(trajectory, resolution=0.10):
     points = list(reversed(trajectory))
-
     if len(points) < 2:
         raise RuntimeError('Insufficient trajectory for return')
-
     result = []
-
-    for i, point in enumerate(points):
-        if i < len(points) - 1:
-            next_point = points[i + 1]
-            yaw = math.atan2(
-                next_point[1] - point[1],
-                next_point[0] - point[0],
-            )
-        else:
-            yaw = result[-1][2]
-
-        result.append((point[0], point[1], yaw))
-
+    for a, b in zip(points[:-1], points[1:]):
+        if distance(a, b) <= 1e-6:
+            continue
+        yaw = math.atan2(b[1] - a[1], b[0] - a[0])
+        start = (a[0], a[1], yaw)
+        target = (b[0], b[1], yaw)
+        segment = reference_segment(
+            start, target, resolution=resolution,
+        )
+        result.extend(segment[:-1])
+    if not result:
+        raise RuntimeError('Invalid return trajectory')
+    result.append((
+        points[-1][0],
+        points[-1][1],
+        result[-1][2],
+    ))
     return result
 
 
@@ -364,10 +366,13 @@ def main():
 
             if completed:
                 manager.set_hold(True)
-
-                if nav.result_status() != GoalStatus.STATUS_SUCCEEDED:
-                    raise RuntimeError('Return path failed')
-
+                status = nav.result_status()
+                if status != GoalStatus.STATUS_SUCCEEDED:
+                    raise RuntimeError(
+                        f'Return path failed: status={status}, '
+                        f'remaining={radius:.3f} m, '
+                        f'pose=({pose[0]:.3f}, {pose[1]:.3f}, {pose[2]:.3f})'
+                    )
                 break
 
             if time.monotonic() - started >= args.max_goal_time:
