@@ -62,17 +62,19 @@ def verify_static_path(segments, grid, footprint, clearance, *, on_sample=None):
             previous = pose
 
 
-def make_path(node, poses):
+def make_path(node, poses, frame_id='map'):
     from geometry_msgs.msg import PoseStamped
     from nav_msgs.msg import Path as NavPath
     path = NavPath()
-    path.header.frame_id = 'map'
+    path.header.frame_id = frame_id
     path.header.stamp = node.get_clock().now().to_msg()
     for x, y, yaw in poses:
         p = PoseStamped()
         p.header = path.header
-        p.pose.position.x, p.pose.position.y = x, y
-        p.pose.orientation.z, p.pose.orientation.w = math.sin(yaw/2), math.cos(yaw/2)
+        p.pose.position.x = x
+        p.pose.position.y = y
+        p.pose.orientation.z = math.sin(yaw/2)
+        p.pose.orientation.w = math.cos(yaw/2)
         path.poses.append(p)
     return path
 
@@ -107,9 +109,10 @@ def verify_live_configuration(node, map_file, params_file):
     local = config['local_costmap']['local_costmap']['ros__parameters']
     ctl = config['controller_server']['ros__parameters']
     checker = ctl['goal_checker_plugins'][0]
-    actual_map = parameters(node, '/map_server', ['yaml_filename']).get('yaml_filename')
-    if not actual_map or Path(actual_map).resolve() != Path(map_file).resolve():
-        raise ValueError('Live map server points to a different map')
+    if map_file is not None:
+        actual_map = parameters(node, '/map_server', ['yaml_filename']).get('yaml_filename')
+        if not actual_map or Path(actual_map).resolve() != Path(map_file).resolve():
+            raise ValueError('Live map server points to a different map')
     expected_local = {k: local[k] for k in ('global_frame', 'robot_base_frame', 'rolling_window', 'resolution', 'footprint', 'plugins')}
     expected_local['footprint_padding'] = float(local.get('footprint_padding', 0.01))
     required_layers = ('ouster_layer', 'urg_front_layer', 'urg_left_layer', 'urg_right_layer', 'inflation_layer')

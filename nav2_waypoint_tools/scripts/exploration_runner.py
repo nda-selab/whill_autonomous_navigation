@@ -1,4 +1,3 @@
-
 #!/usr/bin/env python3
 import argparse
 import math
@@ -189,7 +188,7 @@ def main():
             mode='slam',
         )
 
-        nav.wait_until_active(use_prior_map=False)
+        nav.wait_until_active()
         verify_live_configuration(nav, None, nav2_config)
         wait_for_gate(nav, safety)
 
