@@ -7,6 +7,7 @@ from pathlib import Path
 import rclpy
 from rclpy.time import Time
 from action_msgs.msg import GoalStatus
+from nav_msgs.msg import Path as NavPath
 from ament_index_python.packages import get_package_share_directory
 from tf2_ros import Buffer, TransformListener
 from navigation_client import RouteNavigator
@@ -190,7 +191,7 @@ def main():
             mode='slam',
         )
 
-        nav.wait_until_active()
+        nav.wait_until_active(use_global_planner=True)
         verify_live_configuration(nav, None, nav2_config)
         wait_for_gate(nav, safety)
 
@@ -243,8 +244,7 @@ def main():
         # ======================================================
         start = current_pose(nav, buffer)
 
-        # Extend the reference slightly beyond the trigger radius.
-        target_distance = args.exploration_radius + 0.5
+        target_distance = args.exploration_radius
 
         target = (
             home[0] + target_distance * math.cos(heading),
@@ -252,26 +252,31 @@ def main():
             heading,
         )
 
-        poses = reference_segment(start, target, resolution=0.10)
-        path = make_path(nav, poses, frame_id='odom')
+        # Keep the entire exploration radius inside the global map.
+        if max(abs(home[0]), abs(home[1])) + target_distance + 1.0 >= 32.0:
+            raise RuntimeError('Exploration area exceeds global costmap')
 
-        reference_pub = nav.create_publisher(
-            type(path), '/exploration/reference_path', 10,
+        goal_pose = make_path(nav, [target], frame_id='odom').poses[0]
+
+        bt_file = Path(
+            get_package_share_directory('whill_nav2_bringup')
+        ) / 'config' / 'exploration_navigation.xml'
+
+        reference_pub = nav.create_publisher(NavPath, '/exploration/reference_path', 10)
+        trajectory_pub = nav.create_publisher(NavPath, '/exploration/trajectory', 10)
+
+        print(
+            f'Exploration goal: ({target[0]:.2f}, {target[1]:.2f})',
+            flush=True,
         )
 
-        trajectory_pub = nav.create_publisher(
-            type(path), '/exploration/trajectory', 10,
-        )
-
-        reference_pub.publish(path)
-
-        nav.send_path(path, checker)
+        nav.send_pose(goal_pose, behavior_tree=str(bt_file))
         release_for_task(nav, gate, manager)
 
         started = time.monotonic()
         last_report = started
 
-        print('EXPLORING', flush=True)
+        print('EXPLORING WITH A* AND MPPI', flush=True)
 
         while rclpy.ok():
             completed = nav.task_complete()
@@ -281,30 +286,24 @@ def main():
             pose = current_pose(nav, buffer)
             record_pose(trajectory, pose)
             radius = distance(home, pose)
+            remaining = distance(pose, target)
             if time.monotonic() - last_report >= 1.0:
                 print(
                     f'Exploring: {radius:.2f} / '
-                    f'{args.exploration_radius:.2f} m',
+                    f'goal remaining={remaining:.2f} m',
                     flush=True,
                 )
-                trajectory_pub.publish(
-                    make_path(nav, trajectory, frame_id='odom')
-                )
+                trajectory_pub.publish(make_path(nav, trajectory, frame_id='odom'))
                 last_report = time.monotonic()
-            if radius >= args.exploration_radius:
-                manager.set_hold(True)
-                if not nav.cancel_and_confirm():
-                    raise RuntimeError('Exploration cancellation failed')
-                break
             if completed:
                 manager.set_hold(True)
                 status = nav.result_status()
-                raise RuntimeError(
-                    f'Exploration ended before reaching the radius: '
-                    f'status={status}, '
-                    f'radius={radius:.3f}/{args.exploration_radius:.3f} m, '
-                    f'pose=({pose[0]:.3f}, {pose[1]:.3f}, {pose[2]:.3f})'
-                )
+                if status != GoalStatus.STATUS_SUCCEEDED:
+                    raise RuntimeError(
+                        f'Exploration failed: status={status}, '
+                        f'remaining={remaining:.3f} m'
+                    )
+                break
             if time.monotonic() - started >= args.max_goal_time:
                 raise RuntimeError('Exploration timeout')
 
@@ -316,7 +315,18 @@ def main():
         final_pose = current_pose(nav, buffer)
         record_pose(trajectory, final_pose, interval=0.001)
 
-        print(f'Exploration completed: {distance(home, final_pose):.2f} m')
+        goal_error = distance(final_pose, target)
+        if goal_error > 0.20:
+            raise RuntimeError(
+                f'Exploration goal error: {goal_error:.3f} m'
+            )
+
+        print(
+            f'Exploration completed: '
+            f'radius={distance(home, final_pose):.2f} m, '
+            f'goal error={goal_error:.3f} m',
+            flush=True,
+        )
 
         # ======================================================
         # Return to home

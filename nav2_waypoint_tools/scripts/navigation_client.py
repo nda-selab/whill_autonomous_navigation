@@ -1,7 +1,4 @@
-"""Minimal Nav2 action client for continuous waypoint missions."""
-
 import time
-
 import rclpy
 from rclpy.node import Node
 from rclpy.action import ActionClient
@@ -9,8 +6,7 @@ from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Duration
 from lifecycle_msgs.msg import State
 from lifecycle_msgs.srv import GetState
-from nav2_msgs.action import FollowPath, Spin
-
+from nav2_msgs.action import FollowPath, Spin, NavigateToPose
 from route_timing import timing
 
 
@@ -19,32 +15,31 @@ class RouteNavigator(Node):
     def __init__(self, node_name='waypoint_route_runner'):
         super().__init__(node_name)
 
-        self.follow_path_client = ActionClient(
-            self, FollowPath, '/follow_path',
-        )
-        self.spin_client = ActionClient(
-            self, Spin, '/spin',
-        )
+        self.follow_path_client = ActionClient(self, FollowPath, '/follow_path')
+        self.spin_client = ActionClient(self, Spin, '/spin')
+        self.navigate_to_pose_client = ActionClient(self, NavigateToPose, '/navigate_to_pose')
 
         self.goal_handle = None
         self.result_future = None
         self.goal_uncertain = False
 
-    def wait_until_active(self):
+    def wait_until_active(self, use_global_planner=False):
         nodes = (
             '/controller_server',
             '/behavior_server',
             '/velocity_smoother',
         )
 
-        deadline = time.monotonic() + timing(
-            self, 'nav2_startup_timeout_sec',
-        )
+        if use_global_planner:
+            nodes += (
+                '/planner_server',
+                '/bt_navigator',
+            )
+
+        deadline = time.monotonic() + timing(self, 'nav2_startup_timeout_sec')
 
         for name in nodes:
-            client = self.create_client(
-                GetState, name + '/get_state',
-            )
+            client = self.create_client(GetState, name + '/get_state')
 
             try:
                 while rclpy.ok() and time.monotonic() < deadline:
@@ -135,14 +130,19 @@ class RouteNavigator(Node):
             controller_id='FollowPath',
             goal_checker_id=goal_checker_id,
         )
-
         self.send_goal(self.follow_path_client, goal)
+
+    def send_pose(self, pose, behavior_tree=''):
+        goal = NavigateToPose.Goal(
+            pose=pose,
+            behavior_tree=behavior_tree,
+        )
+        self.send_goal(self.navigate_to_pose_client, goal)
 
     def send_spin(self, spin_dist, time_allowance):
         goal = Spin.Goal()
         goal.target_yaw = float(spin_dist)
         goal.time_allowance = Duration(sec=int(time_allowance))
-
         self.send_goal(self.spin_client, goal)
 
     def task_complete(self):

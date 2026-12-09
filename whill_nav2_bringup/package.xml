@@ -44,6 +44,9 @@
   <exec_depend>spatio_temporal_voxel_layer</exec_depend>
   <exec_depend>nav2_controller</exec_depend>
   <exec_depend>nav2_mppi_controller</exec_depend>
+  <exec_depend>nav2_planner</exec_depend>
+  <exec_depend>nav2_navfn_planner</exec_depend>
+  <exec_depend>nav2_bt_navigator</exec_depend>
   <exec_depend>nav2_map_server</exec_depend>
   <exec_depend>nav2_costmap_2d</exec_depend>
   <exec_depend>rviz2</exec_depend>

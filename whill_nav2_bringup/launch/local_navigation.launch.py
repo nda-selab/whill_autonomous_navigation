@@ -133,6 +133,7 @@ def generate_launch_description():
             'params_file': nav2_params,
             'use_sim_time': 'false',
             'autostart': 'true',
+            'use_global_planner': 'true',
         },
     )
 
