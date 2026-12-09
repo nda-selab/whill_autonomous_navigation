@@ -83,6 +83,10 @@ def generate_launch_description():
                         FindPackageShare('whill_nav2_bringup'),
                         'config', 'exploration_navigation.xml',
                     ]),
+                    'default_nav_through_poses_bt_xml': PathJoinSubstitution([
+                        FindPackageShare('whill_nav2_bringup'),
+                        'config', 'exploration_through_poses.xml',
+                    ]),
                 },
             ],
             remappings=remappings,
