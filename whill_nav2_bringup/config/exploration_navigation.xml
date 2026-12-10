@@ -1,6 +1,6 @@
 <root main_tree_to_execute="MainTree">
   <BehaviorTree ID="MainTree">
-    <PipelineSequence name="ExplorationWithReplanning">
+    <Sequence name="ExplorationWithFixedPath">
 
       <ComputePathToPose
         goal="{goal}"
@@ -12,6 +12,6 @@
         controller_id="FollowPath"
         goal_checker_id="goal_checker"/>
 
-    </PipelineSequence>
+    </Sequence>
   </BehaviorTree>
 </root>
