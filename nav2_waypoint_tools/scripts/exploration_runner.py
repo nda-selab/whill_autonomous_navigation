@@ -7,6 +7,7 @@ from collections import deque
 from pathlib import Path
 import rclpy
 from rclpy.time import Time
+from rcl_interfaces.msg import Log
 from action_msgs.msg import GoalStatus
 from nav_msgs.msg import Path as NavPath
 from nav2_msgs.msg import BehaviorTreeLog
@@ -36,6 +37,7 @@ class NavigationFailureMonitor:
         self.nav = nav
         self.started_ns = None
         self.failures = []
+        self.error_logs = deque(maxlen=30)
         self.subscription = nav.create_subscription(BehaviorTreeLog, '/behavior_tree_log', self.callback, 10)
         self.rosout_subscription = nav.create_subscription(Log, '/rosout', self.rosout_callback, 100)
 
@@ -86,6 +88,8 @@ class NavigationFailureMonitor:
             f'{stage} ({node})'
             for stage, node in self.failures
         ))
+        if not reason:
+            reason = 'UNKNOWN (no BT failure event received)'
         now_ns = self.nav.get_clock().now().nanoseconds
         recent_logs = [
             f'[{name}] {message}'
