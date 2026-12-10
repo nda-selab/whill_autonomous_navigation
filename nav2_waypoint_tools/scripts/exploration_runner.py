@@ -454,21 +454,24 @@ def main():
         while rclpy.ok():
             completed = nav.task_complete()
             require_healthy(gate, 'Exploration interrupted')
-            if manager.safety_latched:
-                raise RuntimeError('Safety stop latched')
+            if manager.safety_latched or not gate.safety.normal():
+                raise RuntimeError('Safety stop latched or abnormal safety state')
             pose = current_pose(nav, buffer)
             record_pose(trajectory, pose)
             radius = distance(home, pose)
             remaining = distance(pose, target)
             now = time.monotonic()
-            if recovery_deadline is not None:
-                if recovery_anchor - remaining >= args.recovery_progress:
-                    print('RECOVERY COMPLETED: exploration progress restored', flush=True)
-                    recovery_deadline = None
-                    recovery_anchor = None
             if now >= mission_deadline:
                 manager.set_hold(True)
                 raise RuntimeError('Exploration timeout')
+            if recovery_deadline is not None:
+                if now >= recovery_deadline:
+                    manager.set_hold(True)
+                    raise RuntimeError('Exploration recovery timeout: no progress')
+                if recovery_anchor - remaining >= args.recovery_progress:
+                    print('RECOVERY COMPLETED: exploration progress restored', flush=True,)
+                    recovery_deadline = None
+                    recovery_anchor = None
             if now - last_report >= 1.0:
                 print(
                     f'Exploring: {radius:.2f} / '
@@ -518,25 +521,16 @@ def main():
                 release_for_task(nav, gate, manager)
                 print('EXPLORATION RETRY STARTED', flush=True)
                 continue
-            # Prevent repeated retries without actual progress.
-            if recovery_deadline is not None and now >= recovery_deadline:
-                manager.set_hold(True)
-                raise RuntimeError('Exploration recovery timeout: no progress')
-
         if not rclpy.ok():
             raise RuntimeError('ROS shutdown')
-
         wait_stopped(nav, gate, motion)
-
         final_pose = current_pose(nav, buffer)
         record_pose(trajectory, final_pose, interval=0.001)
-
         goal_error = distance(final_pose, target)
         if goal_error > 0.20:
             raise RuntimeError(
                 f'Exploration goal error: {goal_error:.3f} m'
             )
-
         print(
             f'Exploration completed: '
             f'radius={distance(home, final_pose):.2f} m, '
