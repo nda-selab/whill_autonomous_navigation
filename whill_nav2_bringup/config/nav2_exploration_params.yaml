@@ -6,7 +6,7 @@ planner_server:
     GridBased:
       plugin: "nav2_navfn_planner/NavfnPlanner"
       tolerance: 0.5
-      use_astar: true
+      use_astar: false
       allow_unknown: true
       use_final_approach_orientation: false
 
@@ -53,7 +53,7 @@ controller_server:
       vx_max: 0.25
       vx_min: -0.15
       vy_max: 0.0
-      wz_max: 3.0
+      wz_max: 1.0
       vx_std: 0.10
       vy_std: 0.10
       wz_std: 0.30
