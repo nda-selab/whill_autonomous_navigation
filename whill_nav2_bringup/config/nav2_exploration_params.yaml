@@ -3,7 +3,6 @@ planner_server:
     use_sim_time: false
     expected_planner_frequency: 1.0
     planner_plugins: ["GridBased"]
-
     GridBased:
       plugin: "nav2_navfn_planner/NavfnPlanner"
       tolerance: 0.05
@@ -26,29 +25,23 @@ controller_server:
     use_sim_time: false
     controller_frequency: 10.0
     odom_topic: /odom_nav
-
     speed_limit_topic: /speed_limit
     publish_zero_velocity: true
-    
     min_x_velocity_threshold: 0.01
     min_y_velocity_threshold: 0.01
     min_theta_velocity_threshold: 0.02
-    
     progress_checker_plugin: "progress_checker"
     goal_checker_plugins: ["goal_checker"]
     controller_plugins: ["FollowPath"]
-
     progress_checker:
       plugin: "nav2_controller::PoseProgressChecker"
       required_movement_radius: 0.20
       required_movement_angle: 0.26
       movement_time_allowance: 60.0
-
     goal_checker:
       plugin: "nav2_controller::PositionGoalChecker"
       xy_goal_tolerance: 0.10
       stateful: true
-
     FollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
       motion_model: "DiffDrive"
@@ -164,70 +157,18 @@ global_costmap:
       origin_y: -32.0
       resolution: 0.10
       update_frequency: 2.0
-      publish_frequency: 1.0
+      publish_frequency: 2.0
       transform_tolerance: 0.6
-      robot_radius: 0.85
+      footprint: "[[0.80, 0.275], [0.80, -0.275], [-0.25, -0.275], [-0.25, 0.275]]"
       track_unknown_space: true
       always_send_full_costmap: true
       plugins:
-        - obstacle_layer
-        - inflation_layer
-      obstacle_layer:
-        plugin: "nav2_costmap_2d::ObstacleLayer"
+        - local_projection_layer
+      local_projection_layer:
+        plugin: "whill_nav2_bringup::LocalCostmapProjectionLayer"
         enabled: true
-        footprint_clearing_enabled: true
-        combination_method: 1
-        observation_sources: ouster urg_front urg_left urg_right
-        ouster:
-          topic: /ouster/obstacles
-          sensor_frame: os_lidar
-          data_type: "PointCloud2"
-          marking: true
-          clearing: false
-          obstacle_max_range: 8.0
-          obstacle_min_range: 0.0
-          min_obstacle_height: -100.0
-          max_obstacle_height: 100.0
-          observation_persistence: 0.0
-        urg_front:
-          topic: /urg_front/obstacles
-          sensor_frame: laser_front
-          data_type: "PointCloud2"
-          marking: true
-          clearing: false
-          obstacle_max_range: 4.0
-          obstacle_min_range: 0.0
-          min_obstacle_height: -100.0
-          max_obstacle_height: 100.0
-          observation_persistence: 0.0
-        urg_left:
-          topic: /urg_left/obstacles
-          sensor_frame: laser_left
-          data_type: "PointCloud2"
-          marking: true
-          clearing: false
-          obstacle_max_range: 1.6
-          obstacle_min_range: 0.0
-          min_obstacle_height: -100.0
-          max_obstacle_height: 100.0
-          observation_persistence: 0.0
-        urg_right:
-          topic: /urg_right/obstacles
-          sensor_frame: laser_right
-          data_type: "PointCloud2"
-          marking: true
-          clearing: false
-          obstacle_max_range: 1.6
-          obstacle_min_range: 0.0
-          min_obstacle_height: -100.0
-          max_obstacle_height: 100.0
-          observation_persistence: 0.0
-      inflation_layer:
-        plugin: "nav2_costmap_2d::InflationLayer"
-        enabled: true
-        inflation_radius: 1.0
-        cost_scaling_factor: 3.0
-        inflate_unknown: true
+        topic: /local_costmap/costmap_raw
+        source_timeout: 1.5
 
 local_costmap:
   local_costmap:
@@ -240,7 +181,7 @@ local_costmap:
       height: 16
       resolution: 0.05
       update_frequency: 5.0
-      publish_frequency: 2.0
+      publish_frequency: 5.0
       transform_tolerance: 0.6
       footprint: "[[0.80, 0.275], [0.80, -0.275], [-0.25, -0.275], [-0.25, 0.275]]"
       plugins:
