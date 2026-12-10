@@ -26,6 +26,7 @@ class RouteNavigator(Node):
     def wait_until_active(self, use_global_planner=False):
         nodes = (
             '/controller_server',
+            '/local_costmap/local_costmap',
             '/behavior_server',
             '/velocity_smoother',
         )
@@ -33,6 +34,7 @@ class RouteNavigator(Node):
         if use_global_planner:
             nodes += (
                 '/planner_server',
+                '/global_costmap/global_costmap',
                 '/bt_navigator',
             )
 
