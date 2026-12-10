@@ -46,8 +46,11 @@ ros2 launch whill_nav2_bringup local_navigation.launch.py \
 ```bash
 ros2 run nav2_waypoint_tools exploration_runner.py \
   --heading-deg 0.0 \
-  --exploration-radius 10.0 \
+  --exploration-radius 15.0 \
   --initial-speed-limit 0.25 \
+  --recovery-timeout 30.0 \
+  --recovery-interval 1.0 \
+  --recovery-progress 0.20 \
   --execute
 ```
 

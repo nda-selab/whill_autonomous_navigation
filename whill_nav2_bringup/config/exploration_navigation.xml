@@ -2,12 +2,10 @@
   <BehaviorTree ID="MainTree">
     <PipelineSequence name="ExplorationWithReplanning">
 
-      <RateController hz="1.0">
-        <ComputePathToPose
-          goal="{goal}"
-          path="{path}"
-          planner_id="GridBased"/>
-      </RateController>
+      <ComputePathToPose
+        goal="{goal}"
+        path="{path}"
+        planner_id="GridBased"/>
 
       <FollowPath
         path="{path}"
