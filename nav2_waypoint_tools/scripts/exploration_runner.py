@@ -8,6 +8,7 @@ import rclpy
 from rclpy.time import Time
 from action_msgs.msg import GoalStatus
 from nav_msgs.msg import Path as NavPath
+from nav2_msgs.msg import BehaviorTreeLog
 from ament_index_python.packages import get_package_share_directory
 from tf2_ros import Buffer, TransformListener
 from navigation_client import RouteNavigator
@@ -21,6 +22,63 @@ from waypoint_route_runner import (
 )
 from robot_system_monitor.safety_client import SafetyClient
 from robot_system_monitor.health import WhillRouteMotionMonitor, require_healthy
+
+
+class NavigationFailureMonitor:
+    FAILURE_STAGES = {
+        'ComputePathToPose': 'GLOBAL_PLANNING',
+        'ComputePathThroughPoses': 'GLOBAL_PLANNING',
+        'FollowPath': 'LOCAL_CONTROL',
+    }
+
+    def __init__(self, nav):
+        self.nav = nav
+        self.started_ns = None
+        self.failures = []
+        self.subscription = nav.create_subscription(BehaviorTreeLog, '/behavior_tree_log', self.callback, 10)
+
+    def reset(self):
+        self.failures.clear()
+        self.started_ns = self.nav.get_clock().now().nanoseconds
+
+    def callback(self, msg):
+        if self.started_ns is None:
+            return
+
+        if Time.from_msg(msg.timestamp).nanoseconds < self.started_ns:
+            return
+
+        for event in msg.event_log:
+            stage = self.FAILURE_STAGES.get(event.node_name)
+
+            if stage is None or event.current_status != 'FAILURE':
+                continue
+
+            self.failures.append((stage, event.node_name))
+
+            self.nav.get_logger().error(
+                f'Navigation failure: {stage}, '
+                f'node={event.node_name}, '
+                f'{event.previous_status} -> {event.current_status}'
+            )
+
+    def get_failure_reason(self):
+        # Receive any pending BT events after the action result.
+        deadline = time.monotonic() + 0.3
+
+        while rclpy.ok() and time.monotonic() < deadline:
+            rclpy.spin_once(
+                self.nav,
+                timeout_sec=0.02,
+            )
+
+        if not self.failures:
+            return 'UNKNOWN (no BT failure event received)'
+
+        return ', '.join(dict.fromkeys(
+            f'{stage} ({node})'
+            for stage, node in self.failures
+        ))
 
 
 def distance(a, b):
@@ -167,6 +225,7 @@ def main():
 
     # Reuse the existing runner parameter namespace.
     nav = RouteNavigator(node_name='waypoint_route_runner')
+    failure_monitor = NavigationFailureMonitor(nav)
     manager = None
     trajectory = []
 
@@ -270,6 +329,7 @@ def main():
             flush=True,
         )
 
+        failure_monitor.reset()
         nav.send_pose(goal_pose, behavior_tree=str(bt_file))
         release_for_task(nav, gate, manager)
 
@@ -299,8 +359,10 @@ def main():
                 manager.set_hold(True)
                 status = nav.result_status()
                 if status != GoalStatus.STATUS_SUCCEEDED:
+                    reason = failure_monitor.get_failure_reason()
                     raise RuntimeError(
                         f'Exploration failed: status={status}, '
+                        f'reason={reason}, '
                         f'remaining={remaining:.3f} m'
                     )
                 break
