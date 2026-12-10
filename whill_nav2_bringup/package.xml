@@ -11,6 +11,7 @@
   <!-- Autonomous Navigation Components -->
   <exec_depend>velocity_command_manager</exec_depend>
   <exec_depend>lidar_obstacle_filter</exec_depend>
+  <exec_depend>whill_costmap_layers</exec_depend>
   <exec_depend>nav2_waypoint_tools</exec_depend>
   <exec_depend>robot_system_monitor</exec_depend>
   <exec_depend>whill_web_monitor</exec_depend>

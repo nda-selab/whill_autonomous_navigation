@@ -12,7 +12,7 @@
 #include "nav2_msgs/msg/costmap.hpp"
 #include "pluginlib/class_list_macros.hpp"
 
-namespace whill_nav2_bringup
+namespace whill_costmap_layers
 {
 
 class LocalCostmapProjectionLayer : public nav2_costmap_2d::Layer
@@ -251,8 +251,8 @@ private:
   rclcpp::Subscription<Costmap>::SharedPtr subscription_;
 };
 
-}  // namespace whill_nav2_bringup
+}
 
 PLUGINLIB_EXPORT_CLASS(
-  whill_nav2_bringup::LocalCostmapProjectionLayer,
+  whill_costmap_layers::LocalCostmapProjectionLayer,
   nav2_costmap_2d::Layer)

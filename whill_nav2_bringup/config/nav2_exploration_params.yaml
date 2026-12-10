@@ -165,7 +165,7 @@ global_costmap:
       plugins:
         - local_projection_layer
       local_projection_layer:
-        plugin: "whill_nav2_bringup::LocalCostmapProjectionLayer"
+        plugin: "whill_costmap_layers::LocalCostmapProjectionLayer"
         enabled: true
         topic: /local_costmap/costmap_raw
         source_timeout: 1.5

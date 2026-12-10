@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <library path="local_costmap_projection_layer">
   <class
-    name="whill_nav2_bringup::LocalCostmapProjectionLayer"
-    type="whill_nav2_bringup::LocalCostmapProjectionLayer"
+    name="whill_costmap_layers::LocalCostmapProjectionLayer"
+    type="whill_costmap_layers::LocalCostmapProjectionLayer"
     base_class_type="nav2_costmap_2d::Layer">
     <description>
       Projects the current local costmap into the global costmap.
