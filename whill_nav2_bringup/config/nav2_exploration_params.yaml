@@ -69,8 +69,8 @@ controller_server:
       regenerate_noises: false
       visualize: true
       TrajectoryVisualizer:
-        trajectory_step: 5
-        time_step: 3
+        trajectory_step: 20
+        time_step: 10
       critics:
         - ConstraintCritic
         - GoalAngleCritic
