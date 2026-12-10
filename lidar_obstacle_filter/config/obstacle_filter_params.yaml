@@ -3,7 +3,7 @@ ouster_obstacle_filter:
     marking_min_z: -0.70
     marking_max_z: 0.10
     min_range: 0.10
-    marking_max_range: 8.0
+    marking_max_range: 10.0
 
 urg_front_obstacle_filter:
   ros__parameters:
