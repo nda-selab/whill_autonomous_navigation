@@ -3,6 +3,7 @@ import argparse
 import math
 import sys
 import time
+from collections import deque
 from pathlib import Path
 import rclpy
 from rclpy.time import Time
@@ -36,10 +37,25 @@ class NavigationFailureMonitor:
         self.started_ns = None
         self.failures = []
         self.subscription = nav.create_subscription(BehaviorTreeLog, '/behavior_tree_log', self.callback, 10)
+        self.rosout_subscription = nav.create_subscription(Log, '/rosout', self.rosout_callback, 100)
 
     def reset(self):
         self.failures.clear()
+        self.error_logs.clear()
         self.started_ns = self.nav.get_clock().now().nanoseconds
+
+    def rosout_callback(self, msg):
+        if self.started_ns is None or msg.level < Log.WARN:
+            return
+        stamp_ns = Time.from_msg(msg.stamp).nanoseconds
+        if stamp_ns < self.started_ns:
+            return
+        if not msg.name.startswith((
+                'planner_server', 'controller_server',
+                'global_costmap', 'local_costmap',
+                'bt_navigator', 'BehaviorTreeEngine')):
+            return
+        self.error_logs.append((stamp_ns, msg.name, msg.msg))
 
     def callback(self, msg):
         if self.started_ns is None:
@@ -63,22 +79,24 @@ class NavigationFailureMonitor:
             )
 
     def get_failure_reason(self):
-        # Receive any pending BT events after the action result.
         deadline = time.monotonic() + 0.3
-
         while rclpy.ok() and time.monotonic() < deadline:
-            rclpy.spin_once(
-                self.nav,
-                timeout_sec=0.02,
-            )
-
-        if not self.failures:
-            return 'UNKNOWN (no BT failure event received)'
-
-        return ', '.join(dict.fromkeys(
+            rclpy.spin_once(self.nav, timeout_sec=0.02)
+        reason = ', '.join(dict.fromkeys(
             f'{stage} ({node})'
             for stage, node in self.failures
         ))
+        now_ns = self.nav.get_clock().now().nanoseconds
+        recent_logs = [
+            f'[{name}] {message}'
+            for stamp, name, message in self.error_logs
+            if 0 <= now_ns - stamp <= 5_000_000_000
+        ]
+        if recent_logs:
+            reason += '\n' + '\n'.join(dict.fromkeys(recent_logs))
+        else:
+            reason += '\nNo recent Nav2 warning/error logs'
+        return reason
 
 
 def distance(a, b):
