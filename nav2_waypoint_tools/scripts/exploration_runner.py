@@ -103,6 +103,20 @@ class NavigationFailureMonitor:
         return reason
 
 
+def is_planning_failure(reason):
+    return (
+        'failed to create plan with tolerance' in reason
+        or 'failed to generate a valid path' in reason
+    )
+
+
+def is_recoverable_failure(reason):
+    return (
+        ('GLOBAL_PLANNING' in reason and is_planning_failure(reason))
+        or ('LOCAL_CONTROL' in reason and 'Optimizer fail to compute path' in reason)
+    )
+
+
 def distance(a, b):
     return math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -171,21 +185,91 @@ def return_poses(trajectory, resolution=0.10):
 def turn_to_heading(nav, buffer, gate, motion, manager, heading):
     pose = current_pose(nav, buffer)
     delta = normalize_angle(heading - pose[2])
-
     if abs(delta) <= 0.10:
         return
-
     nav.send_spin(delta, 30.0)
     release_for_task(nav, gate, manager)
-
     result = wait_nav_task(
         nav, gate, 30.0, manager,
     )
-
     if result != 'succeeded':
         raise RuntimeError('Heading alignment failed')
-
     wait_stopped(nav, gate, motion)
+
+
+def check_recovery_hold(nav, buffer, gate, motion, manager):
+    if not rclpy.ok():
+        raise RuntimeError('ROS shutdown during recovery')
+    require_healthy(gate, 'Recovery interrupted')
+    if manager.safety_latched or not gate.safety.normal():
+        raise RuntimeError('Safety fault during recovery')
+    if not manager.hold or not motion.stopped():
+        raise RuntimeError('Robot stop not maintained during recovery')
+    current_pose(nav, buffer)
+
+
+def recover_exploration(nav, buffer, gate, motion, manager,
+                        failure_monitor, target, deadline, interval):
+    manager.set_hold(True)
+    remaining_time = deadline - time.monotonic()
+    if remaining_time <= 0.0:
+        raise RuntimeError('Exploration recovery timeout')
+    wait_stopped(
+        nav, gate, motion,
+        timeout=min(
+            remaining_time,
+            timing(nav, 'stop_confirmation_timeout_sec'),
+        ),
+    )
+    attempt = 0
+    while rclpy.ok() and time.monotonic() < deadline:
+        # Wait while maintaining stop hold and safety monitoring.
+        wait_until = min(time.monotonic() + interval, deadline)
+        while rclpy.ok() and time.monotonic() < wait_until:
+            rclpy.spin_once(nav, timeout_sec=0.05)
+            check_recovery_hold(nav, buffer, gate, motion, manager)
+        check_recovery_hold(nav, buffer, gate, motion, manager)
+        if time.monotonic() >= deadline:
+            break
+        # Request a new global path without releasing stop hold.
+        attempt += 1
+        failure_monitor.reset()
+        goal_pose = make_path(nav, [target], frame_id='odom').poses[0]
+        print(
+            f'RECOVERY: attempt={attempt}, '
+            f'time remaining={max(0.0, deadline - time.monotonic()):.1f} s',
+            flush=True,
+        )
+        nav.send_compute_path(goal_pose)
+        while rclpy.ok():
+            completed = nav.task_complete()
+            check_recovery_hold(nav, buffer, gate, motion, manager)
+            if time.monotonic() >= deadline:
+                raise RuntimeError('Exploration recovery timeout during planning')
+            if completed:
+                break
+        check_recovery_hold(nav, buffer, gate, motion, manager)
+        status = nav.result_status()
+        if status == GoalStatus.STATUS_SUCCEEDED:
+            path = nav.result_future.result().result.path
+            if path.header.frame_id != 'odom' or not path.poses:
+                raise RuntimeError('Invalid recovery path')
+            if not all(
+                math.isfinite(p.pose.position.x)
+                and math.isfinite(p.pose.position.y)
+                for p in path.poses
+            ):
+                raise RuntimeError('Non-finite recovery path')
+            print(
+                f'RECOVERY: global path available, poses={len(path.poses)}',
+                flush=True,
+            )
+            return
+        reason = failure_monitor.get_failure_reason()
+        if status != GoalStatus.STATUS_ABORTED or not is_planning_failure(reason):
+            raise RuntimeError(f'Non-recoverable planning failure: {reason}')
+        print(f'RECOVERY: path unavailable, waiting...\n{reason}', flush=True)
+    raise RuntimeError('Exploration recovery timeout')
 
 
 def parse_args():
@@ -195,21 +279,27 @@ def parse_args():
     parser.add_argument('--exploration-radius', type=float, default=10.0)
     parser.add_argument('--initial-speed-limit', type=float, default=0.25)
     parser.add_argument('--max-goal-time', type=float, default=600.0)
+    parser.add_argument('--recovery-timeout', type=float, default=30.0)
+    parser.add_argument('--recovery-interval', type=float, default=1.0)
+    parser.add_argument('--recovery-progress', type=float, default=0.20)
     parser.add_argument('--execute', action='store_true')
 
     args = parser.parse_args()
 
     if not math.isfinite(args.heading_deg):
         parser.error('Invalid heading')
-
     if not math.isfinite(args.exploration_radius) or not 2.0 <= args.exploration_radius <= 20.0:
         parser.error('Initial test radius must be 2-20 m')
-
     if not 0.0 < args.initial_speed_limit <= 0.25:
         parser.error('Initial test speed must not exceed 0.25 m/s')
-
     if not math.isfinite(args.max_goal_time) or args.max_goal_time <= 0.0:
         parser.error('Invalid goal timeout')
+    if not math.isfinite(args.recovery_timeout) or args.recovery_timeout <= 0.0:
+        parser.error('Invalid recovery timeout')
+    if not math.isfinite(args.recovery_interval) or not 0.0 < args.recovery_interval < args.recovery_timeout:
+        parser.error('Invalid recovery interval')
+    if not math.isfinite(args.recovery_progress) or args.recovery_progress <= 0.0:
+        parser.error('Invalid recovery progress')
 
     return args
 
@@ -351,14 +441,15 @@ def main():
             flush=True,
         )
 
+        recovery_deadline = None
+        recovery_anchor = None
+        started = time.monotonic()
+        mission_deadline = started + args.max_goal_time
+        last_report = started
         failure_monitor.reset()
         nav.send_pose(goal_pose, behavior_tree=str(bt_file))
         release_for_task(nav, gate, manager)
-
-        started = time.monotonic()
-        last_report = started
-
-        print('EXPLORING WITH A* AND MPPI', flush=True)
+        print('EXPLORING WITH GLOBAL PLANNER AND MPPI', flush=True)
 
         while rclpy.ok():
             completed = nav.task_complete()
@@ -369,27 +460,68 @@ def main():
             record_pose(trajectory, pose)
             radius = distance(home, pose)
             remaining = distance(pose, target)
-            if time.monotonic() - last_report >= 1.0:
+            now = time.monotonic()
+            if recovery_deadline is not None:
+                if recovery_anchor - remaining >= args.recovery_progress:
+                    print('RECOVERY COMPLETED: exploration progress restored', flush=True)
+                    recovery_deadline = None
+                    recovery_anchor = None
+            if now >= mission_deadline:
+                manager.set_hold(True)
+                raise RuntimeError('Exploration timeout')
+            if now - last_report >= 1.0:
                 print(
                     f'Exploring: {radius:.2f} / '
                     f'goal remaining={remaining:.2f} m',
                     flush=True,
                 )
                 trajectory_pub.publish(make_path(nav, trajectory, frame_id='odom'))
-                last_report = time.monotonic()
+                last_report = now
             if completed:
                 manager.set_hold(True)
                 status = nav.result_status()
-                if status != GoalStatus.STATUS_SUCCEEDED:
-                    reason = failure_monitor.get_failure_reason()
+                if status == GoalStatus.STATUS_SUCCEEDED:
+                    break
+                reason = failure_monitor.get_failure_reason()
+                if status != GoalStatus.STATUS_ABORTED or not is_recoverable_failure(reason):
                     raise RuntimeError(
-                        f'Exploration failed: status={status}, '
-                        f'reason={reason}, '
-                        f'remaining={remaining:.3f} m'
+                        f'Non-recoverable exploration failure: '
+                        f'status={status}, reason={reason}'
                     )
-                break
-            if time.monotonic() - started >= args.max_goal_time:
-                raise RuntimeError('Exploration timeout')
+                # Start a recovery window only after the first failure.
+                if recovery_deadline is None:
+                    recovery_deadline = min(
+                        time.monotonic() + args.recovery_timeout,
+                        mission_deadline,
+                    )
+                    recovery_anchor = remaining
+                nav.get_logger().warning(
+                    f'Exploration interrupted: {reason}, '
+                    f'remaining={remaining:.3f} m'
+                )
+                # Maintain stop hold and search for a new global path.
+                recover_exploration(
+                    nav, buffer, gate, motion, manager,
+                    failure_monitor, target,
+                    recovery_deadline, args.recovery_interval,
+                )
+                check_recovery_hold(nav, buffer, gate, motion, manager)
+                if time.monotonic() >= recovery_deadline:
+                    raise RuntimeError('Exploration recovery timeout')
+                # Restart navigation toward the original exploration goal.
+                goal_pose = make_path(nav, [target], frame_id='odom').poses[0]
+                failure_monitor.reset()
+                nav.send_pose(goal_pose, behavior_tree=str(bt_file))
+                check_recovery_hold(nav, buffer, gate, motion, manager)
+                if time.monotonic() >= recovery_deadline:
+                    raise RuntimeError('Exploration recovery timeout')
+                release_for_task(nav, gate, manager)
+                print('EXPLORATION RETRY STARTED', flush=True)
+                continue
+            # Prevent repeated retries without actual progress.
+            if recovery_deadline is not None and now >= recovery_deadline:
+                manager.set_hold(True)
+                raise RuntimeError('Exploration recovery timeout: no progress')
 
         if not rclpy.ok():
             raise RuntimeError('ROS shutdown')
@@ -485,7 +617,7 @@ def main():
 
     finally:
         failure_monitor.started_ns = None
-        
+
         if rclpy.ok():
             abort_motion(nav, manager)
 

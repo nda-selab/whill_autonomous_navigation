@@ -6,7 +6,7 @@ from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Duration
 from lifecycle_msgs.msg import State
 from lifecycle_msgs.srv import GetState
-from nav2_msgs.action import FollowPath, Spin, NavigateToPose
+from nav2_msgs.action import FollowPath, Spin, NavigateToPose, ComputePathToPose
 from route_timing import timing
 
 
@@ -18,6 +18,7 @@ class RouteNavigator(Node):
         self.follow_path_client = ActionClient(self, FollowPath, '/follow_path')
         self.spin_client = ActionClient(self, Spin, '/spin')
         self.navigate_to_pose_client = ActionClient(self, NavigateToPose, '/navigate_to_pose')
+        self.compute_path_client = ActionClient(self, ComputePathToPose, '/compute_path_to_pose')
 
         self.goal_handle = None
         self.result_future = None
@@ -140,6 +141,14 @@ class RouteNavigator(Node):
             behavior_tree=behavior_tree,
         )
         self.send_goal(self.navigate_to_pose_client, goal)
+
+    def send_compute_path(self, pose, planner_id='GridBased'):
+        goal = ComputePathToPose.Goal(
+            goal=pose,
+            planner_id=planner_id,
+            use_start=False,
+        )
+        self.send_goal(self.compute_path_client, goal)
 
     def send_spin(self, spin_dist, time_allowance):
         goal = Spin.Goal()
