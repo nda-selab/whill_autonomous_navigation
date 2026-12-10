@@ -47,7 +47,7 @@ class NavigationFailureMonitor:
         self.started_ns = self.nav.get_clock().now().nanoseconds
 
     def rosout_callback(self, msg):
-        if self.started_ns is None or msg.level < Log.WARN:
+        if self.started_ns is None or msg.level < 30:
             return
         stamp_ns = Time.from_msg(msg.stamp).nanoseconds
         if stamp_ns < self.started_ns:
@@ -484,6 +484,8 @@ def main():
         return 1
 
     finally:
+        failure_monitor.started_ns = None
+        
         if rclpy.ok():
             abort_motion(nav, manager)
 
