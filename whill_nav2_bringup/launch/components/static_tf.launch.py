@@ -1,8 +1,13 @@
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
 def generate_launch_description():
+    simulation = LaunchConfiguration('simulation')
+
     base_link_to_os_sensor = Node(
         package='tf2_ros',
         executable='static_transform_publisher',
@@ -76,9 +81,33 @@ def generate_launch_description():
             ],
         ))
 
+    # Simulation-specific Ouster transforms
+    sim_ouster_tfs = []
+
+    for frame, z in [('os_imu', 0.0), ('os_lidar', 0.08)]:
+        sim_ouster_tfs.append(Node(
+            package='tf2_ros',
+            executable='static_transform_publisher',
+            name=f'static_tf_{frame}',
+            condition=IfCondition(simulation),
+            parameters=[{'use_sim_time': True}],
+            arguments=[
+                '--x', '0.0',
+                '--y', '0.0',
+                '--z', str(z),
+                '--roll', '0.0',
+                '--pitch', '0.0',
+                '--yaw', '0.0',
+                '--frame-id', 'os_sensor',
+                '--child-frame-id', frame,
+            ],
+        ))
+
     return LaunchDescription([
+        DeclareLaunchArgument('simulation', default_value='false'),
         base_link_to_os_sensor,
         base_link_to_camera_link,
         base_link_to_base_footprint,
-        *urg_tfs
+        *urg_tfs,
+        *sim_ouster_tfs,
     ])
