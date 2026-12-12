@@ -18,7 +18,8 @@ def generate_launch_description():
             ])
         ),
         launch_arguments={
-            'config_file': 'os2_64_whill.yaml',
+            'config_path': LaunchConfiguration('fast_lio_config_path'),
+            'config_file': LaunchConfiguration('fast_lio_config_file'),
             'rviz': 'false',
             'use_sim_time': LaunchConfiguration('use_sim_time'),
         }.items(),
@@ -49,6 +50,16 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'prior_3d_map',
             description='Absolute path to the prior 3D map',
+        ),
+        DeclareLaunchArgument(
+            'fast_lio_config_path',
+            default_value=PathJoinSubstitution([
+                FindPackageShare('fast_lio'), 'config',
+            ]),
+        ),
+        DeclareLaunchArgument(
+            'fast_lio_config_file',
+            default_value='os2_64_whill.yaml',
         ),
 
         fast_lio2,

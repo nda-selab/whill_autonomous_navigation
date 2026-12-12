@@ -1,6 +1,6 @@
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
-from launch.conditions import IfCondition
+from launch.conditions import IfCondition, LaunchConfigurationEquals
 from launch.launch_description_sources import AnyLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node, SetRemap
@@ -19,6 +19,7 @@ def include_launch(package, *path, arguments=None, condition=None):
 def generate_launch_description():
     package = 'whill_nav2_bringup'
     share = FindPackageShare(package)
+    mode = LaunchConfiguration('localization_mode')
     nav2_params = LaunchConfiguration('nav2_params_file')
     abnormality_params = LaunchConfiguration('abnormality_params_file')
     velocity_params = LaunchConfiguration('velocity_command_manager_params_file')
@@ -32,7 +33,6 @@ def generate_launch_description():
         ('/urg_front/scan', '/sim/urg_front/scan'),
         ('/urg_left/scan', '/sim/urg_left/scan'),
         ('/urg_right/scan', '/sim/urg_right/scan'),
-        ('/whill/controller/cmd_vel', '/sim/cmd_vel'),
     ]
 
     remap_actions = [
@@ -58,12 +58,23 @@ def generate_launch_description():
     # ==========================================================
     # Local odometry estimation
     # ==========================================================
+    slam = include_launch(
+        package, 'launch', 'components', 'localization', 'slam.launch.py',
+        arguments={
+            'use_sim_time': 'true',
+            'prior_3d_map': '',
+            'fast_lio_config_path': 'fast_lio_config_path',
+            'fast_lio_config_file': 'os2_64_whill_sim.yaml',
+        },
+        condition=LaunchConfigurationEquals('localization_mode', 'slam'),
+    )
     ekf = include_launch(
         package, 'launch', 'components', 'localization', 'ekf.launch.py',
         arguments={
             'simulation': 'true',
             'use_sim_time': 'true',
         },
+        condition=LaunchConfigurationEquals('localization_mode', 'ekf'),
     )
 
     # ==========================================================
@@ -92,7 +103,7 @@ def generate_launch_description():
         parameters=[
             abnormality_params,
             {
-                'localization_mode': 'ekf',
+                'localization_mode': mode,
                 'use_sim_time': True,
             },
         ],
@@ -106,7 +117,7 @@ def generate_launch_description():
         parameters=[
             abnormality_params,
             {
-                'localization_mode': 'ekf',
+                'localization_mode': mode,
                 'use_prior_map': False,
                 'use_sim_time': True
             },
@@ -164,6 +175,11 @@ def generate_launch_description():
     # ==========================================================
     return LaunchDescription([
         DeclareLaunchArgument(
+            'localization_mode',
+            default_value='slam',
+            choices=['slam', 'ekf'],
+        ),
+        DeclareLaunchArgument(
             'nav2_params_file',
             default_value=PathJoinSubstitution([
                 share, 'config', 'nav2_exploration_params.yaml',
@@ -190,6 +206,7 @@ def generate_launch_description():
         simulation_adapter,
 
         TimerAction(period=5.0, actions=[
+            slam,
             ekf,
         ]),
 
