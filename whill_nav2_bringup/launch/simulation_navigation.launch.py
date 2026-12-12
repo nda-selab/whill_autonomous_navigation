@@ -63,7 +63,6 @@ def generate_launch_description():
         arguments={
             'use_sim_time': 'true',
             'prior_3d_map': '',
-            'fast_lio_config_path': 'fast_lio_config_path',
             'fast_lio_config_file': 'os2_64_whill_sim.yaml',
         },
         condition=LaunchConfigurationEquals('localization_mode', 'slam'),
