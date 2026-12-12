@@ -66,14 +66,8 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
-        DeclareLaunchArgument(
-            'use_sim_time',
-            default_value='false',
-        ),
-        DeclareLaunchArgument(
-            'use_sim_time',
-            default_value='false',
-        ),
+        DeclareLaunchArgument('simulation', default_value='false'),
+        DeclareLaunchArgument('use_sim_time', default_value='false'),
         DeclareLaunchArgument(
             'wheel_odom_params_file',
             default_value=PathJoinSubstitution([

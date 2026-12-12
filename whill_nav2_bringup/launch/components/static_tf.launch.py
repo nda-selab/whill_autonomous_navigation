@@ -95,6 +95,7 @@ def generate_launch_description():
             package='tf2_ros',
             executable='static_transform_publisher',
             name=f'static_tf_{frame}',
+            condition=IfCondition(simulation),
             parameters=[{'use_sim_time': use_sim_time}],
             arguments=[
                 '--x', '0.0',
