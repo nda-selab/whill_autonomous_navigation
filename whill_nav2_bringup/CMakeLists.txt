@@ -12,6 +12,7 @@ install(DIRECTORY
 
 install(PROGRAMS
   scripts/odom_to_base_link.py
+  scripts/simulation_input_adapter.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

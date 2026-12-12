@@ -3,15 +3,18 @@ from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.descriptions import ParameterValue
 
 
 def generate_launch_description():
     simulation = LaunchConfiguration('simulation')
+    use_sim_time = ParameterValue(simulation, value_type=bool)
 
     base_link_to_os_sensor = Node(
         package='tf2_ros',
         executable='static_transform_publisher',
         name='static_tf_base_link_to_os_sensor',
+        parameters=[{'use_sim_time': use_sim_time}],
         arguments=[
             '--x', '0.00',
             '--y', '0.00',
@@ -28,6 +31,7 @@ def generate_launch_description():
         package='tf2_ros',
         executable='static_transform_publisher',
         name='static_tf_base_link_to_camera_link',
+        parameters=[{'use_sim_time': use_sim_time}],
         arguments=[
             '--x', '0.50',
             '--y', '-0.04',
@@ -44,6 +48,7 @@ def generate_launch_description():
         package='tf2_ros',
         executable='static_transform_publisher',
         name='static_tf_base_link_to_base_footprint',
+        parameters=[{'use_sim_time': use_sim_time}],
         arguments=[
             '--x', '0.0',
             '--y', '0.0',
@@ -69,6 +74,7 @@ def generate_launch_description():
             package='tf2_ros',
             executable='static_transform_publisher',
             name=f'static_tf_{frame}',
+            parameters=[{'use_sim_time': use_sim_time}],
             arguments=[
                 '--x', str(x),
                 '--y', str(y),
@@ -89,8 +95,7 @@ def generate_launch_description():
             package='tf2_ros',
             executable='static_transform_publisher',
             name=f'static_tf_{frame}',
-            condition=IfCondition(simulation),
-            parameters=[{'use_sim_time': True}],
+            parameters=[{'use_sim_time': use_sim_time}],
             arguments=[
                 '--x', '0.0',
                 '--y', '0.0',
