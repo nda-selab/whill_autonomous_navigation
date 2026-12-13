@@ -78,28 +78,20 @@ class NavigationSafetyController(Node):
                                 reliability=ReliabilityPolicy.BEST_EFFORT)
         urg_diagnostic_timeout = declare_required_float(self, 'urg_diagnostic_timeout_sec')
         odom_timeout = declare_required_float(self, 'odom_timeout_sec')
-        whill_state_timeout = declare_required_float(self, 'whill_state_timeout_sec')
         imu_timeout = declare_required_float(self, 'imu_timeout_sec')
         wheel_odom_timeout = declare_required_float(self, 'wheel_odom_timeout_sec')
-        wheel_diagnostic_timeout = declare_required_float(self, 'wheel_diagnostic_timeout_sec')
-        filtered_imu_timeout = declare_required_float(self, 'filtered_imu_timeout_sec')
         obstacle_timeout = declare_required_float(self, 'obstacle_timeout_sec')
         costmap_timeout = declare_required_float(self, 'costmap_timeout_sec')
+        odometry = RobotMotionMonitor(self, timeout=odom_timeout)
         obstacles = tuple(StampedInputGate(self, PointCloud2, topic,
             lambda msg, frame=frame: None if msg.header.frame_id == frame else 'unexpected obstacle frame',
             timeout=obstacle_timeout, qos=sensor_qos) for topic, frame in (
-                ('/ouster/obstacles', 'os_lidar'), ('/urg_front/obstacles', 'laser_front'),
-                ('/urg_left/obstacles', 'base_footprint'), ('/urg_right/obstacles', 'base_footprint')))
-        odometry = RobotMotionMonitor(self, timeout=odom_timeout)
+                ('/ouster/obstacles', 'os_lidar'),
+                ('/urg_front/obstacles', 'laser_front'),
+                ('/urg_left/obstacles', 'base_footprint'),
+                ('/urg_right/obstacles', 'base_footprint')))
         costmap = CostmapHealthGate(self, timeout=costmap_timeout)
-        input_gates = localization_input_gates(
-            self,
-            self.mode,
-            imu_timeout=imu_timeout,
-            wheel_timeout=wheel_odom_timeout,
-            wheel_diagnostic_timeout=wheel_diagnostic_timeout,
-            filtered_imu_timeout=filtered_imu_timeout,
-        )
+        
         def warning_gate(group, name, get_stamp, hard_timeout):
             age = declare_required_float(self, f'{group}_warning_age_sec')
             stop = declare_required_bool(self, f'stop_on_{group}_warning')
@@ -110,17 +102,9 @@ class NavigationSafetyController(Node):
             return SourceAgeWarningGate(
                 self, name, get_stamp, age, stop,
             )
-        odometry_warning = warning_gate(
-            'odometry', '/odom_nav',
-            lambda: odometry.last_stamp,
-            odom_timeout,
-        )
-        obstacle_warning_age = declare_required_float(
-            self, 'obstacle_warning_age_sec',
-        )
-        stop_on_obstacle_warning = declare_required_bool(
-            self, 'stop_on_obstacle_warning',
-        )
+        odometry_warning = warning_gate('odometry', '/odom_nav', lambda: odometry.last_stamp, odom_timeout)
+        obstacle_warning_age = declare_required_float(self, 'obstacle_warning_age_sec')
+        stop_on_obstacle_warning = declare_required_bool(self, 'stop_on_obstacle_warning')
         if obstacle_warning_age >= obstacle_timeout:
             raise ValueError('Invalid obstacle warning age')
         obstacle_warnings = tuple(

@@ -23,7 +23,7 @@ from waypoint_route_runner import (
     check_position_goal_checker,
 )
 from robot_system_monitor.safety_client import SafetyClient
-from robot_system_monitor.health import WhillRouteMotionMonitor, require_healthy
+from robot_system_monitor.health import RobotMotionMonitor, require_healthy
 
 
 class NavigationFailureMonitor:
@@ -371,29 +371,24 @@ def main():
             response_timeout=timing(nav, 'manager_response_timeout_sec'),
             publish_nav2_limit=True,
         )
-
         manager.start()
 
-        motion = WhillRouteMotionMonitor(
+        motion = RobotMotionMonitor(
             nav,
             timeout=timing(nav, 'odom_timeout_sec'),
-            linear_threshold=route_limit(
-                nav, 'stop_linear_speed_threshold_mps'),
-            angular_threshold=route_limit(
-                nav, 'stop_angular_speed_threshold_radps'),
+            linear_threshold=route_limit(nav, 'stop_linear_speed_threshold_mps'),
+            angular_threshold=route_limit(nav, 'stop_angular_speed_threshold_radps'),
             stable_time=timing(nav, 'stop_stable_time_sec'),
-            whill_timeout=timing(nav, 'whill_state_timeout_sec'),
-            motor_speed_threshold_kmh=route_limit(
-                nav, 'stop_motor_speed_threshold_kmh'),
+            topic='/wheel_odom',
         )
 
         gate = RouteSafetyGate(safety, motion, manager)
 
-        #wait_for_gate(nav, gate)
-        #wait_stopped(nav, gate, motion)
+        wait_for_gate(nav, gate)
+        wait_stopped(nav, gate, motion)
 
-        #safety.acknowledge()
-        #manager.acknowledge_safety()
+        safety.acknowledge()
+        manager.acknowledge_safety()
 
         # ======================================================
         # Initial pose and exploration direction

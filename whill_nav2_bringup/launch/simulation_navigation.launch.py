@@ -94,6 +94,19 @@ def generate_launch_description():
     # ==========================================================
     # Velocity command management
     # ==========================================================
+    navigation_safety_controller = Node(
+        package='robot_system_monitor',
+        executable='navigation_safety_controller.py',
+        name='navigation_safety_controller',
+        output='screen',
+        parameters=[
+            abnormality_params,
+            {
+                'localization_mode': mode,
+                'use_sim_time': True,
+            },
+        ],
+    )
     velocity_command_manager = Node(
         package='velocity_command_manager',
         executable='velocity_command_manager.py',
@@ -180,6 +193,7 @@ def generate_launch_description():
 
         TimerAction(period=10.0, actions=[
             *obstacle_filters,
+            navigation_safety_controller,
             velocity_command_manager,
             navigation,
         ]),

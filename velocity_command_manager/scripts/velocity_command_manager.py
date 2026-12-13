@@ -92,8 +92,14 @@ class VelocityCommandManager(Node):
             self.on_command,
             10,
         )
-        self.safety = None
-        self.safety_ack_service = None
+        self.safety = SafetyClient(self, self.safety_timeout)
+        self.safety_ack_service = self.create_service(
+            Trigger,
+            '/velocity_command_manager/acknowledge_safety',
+            self.on_safety_ack,
+        )
+        if not self.get_parameter('route_hold').value:
+            raise ValueError('Initial route_hold must be true')
         self.steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
 
         self.timer = self.create_timer(
@@ -157,9 +163,16 @@ class VelocityCommandManager(Node):
         return response
 
     def safety_permitted(self):
-        return True
+        return self.safety.healthy()
 
     def safety_release_failure_reason(self):
+        if not self.safety_permitted():
+            return 'Navigation safety is not healthy or is latched; keep hold'
+        if not self.safety.armed:
+            try:
+                self.safety.acknowledge()
+            except RuntimeError as error:
+                return str(error)
         return None
 
     def on_timer(self):

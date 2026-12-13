@@ -226,16 +226,17 @@ class WheelOdometryHealthGate:
 
 class RobotMotionMonitor:
     def __init__(self, node, timeout=0.5, linear_threshold=0.02,
-                 angular_threshold=0.05, stable_time=0.5):
+                 angular_threshold=0.05, stable_time=0.5, *, topic='/odom_nav'):
         self.node = node
+        self.topic = topic
         self.timeout = timeout
-        self.linear_threshold, self.angular_threshold = linear_threshold, angular_threshold
+        self.linear_threshold = linear_threshold
+        self.angular_threshold = angular_threshold
         self.stable_time = stable_time
         self.last_received = self.last_stamp = self.stationary_since = None
         self.linear_speed = self.angular_speed = math.inf
-        self.invalid_reason = '/odom_nav not received'
-        self.subscription = node.create_subscription(
-            Odometry, '/odom_nav', self.callback, qos_profile_sensor_data)
+        self.invalid_reason = f'{self.topic} not received'
+        self.subscription = node.create_subscription(Odometry, self.topic, self.callback, qos_profile_sensor_data)
 
     def callback(self, msg):
         now = time.monotonic()
@@ -274,7 +275,7 @@ class RobotMotionMonitor:
             self.stationary_since = None
 
     def failure_reasons(self):
-        return odometry_freshness_failure_reasons(
+        reasons = odometry_freshness_failure_reasons(
             self.last_received,
             self.last_stamp,
             self.invalid_reason,
@@ -282,6 +283,7 @@ class RobotMotionMonitor:
             self.node.get_clock().now().nanoseconds,
             self.timeout,
         )
+        return [reason.replace('/odom_nav', self.topic) for reason in reasons]
 
     def healthy(self):
         return not self.failure_reasons()
@@ -292,7 +294,7 @@ class RobotMotionMonitor:
     def stopped(self):
         return self.healthy() and stationary_duration_confirmed(
             self.stationary_since,
-            time.monotonic(),
+            self.last_received,
             self.stable_time,
         )
 
