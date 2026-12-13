@@ -389,11 +389,11 @@ def main():
 
         gate = RouteSafetyGate(safety, motion, manager)
 
-        wait_for_gate(nav, gate)
-        wait_stopped(nav, gate, motion)
+        #wait_for_gate(nav, gate)
+        #wait_stopped(nav, gate, motion)
 
-        safety.acknowledge()
-        manager.acknowledge_safety()
+        #safety.acknowledge()
+        #manager.acknowledge_safety()
 
         # ======================================================
         # Initial pose and exploration direction
