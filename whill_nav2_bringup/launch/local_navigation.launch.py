@@ -54,10 +54,14 @@ def generate_launch_description():
 
     ekf = include_launch(
         package, 'launch', 'components', 'localization', 'ekf.launch.py',
-        arguments={
-            'use_sim_time': 'false',
-        },
+        arguments={'use_sim_time': 'false'},
         condition=LaunchConfigurationEquals('localization_mode', 'ekf'),
+    )
+
+    wheel_odometry = include_launch(
+        'whill_wheel_odometry', 'launch', 'wheel_odometry.launch.py',
+        arguments={'use_sim_time': 'false'},
+        condition=LaunchConfigurationEquals('localization_mode', 'slam'),
     )
 
     # ==========================================================
@@ -189,6 +193,7 @@ def generate_launch_description():
         TimerAction(period=5.0, actions=[
             slam,
             ekf,
+            wheel_odometry,
         ]),
 
         TimerAction(period=10.0, actions=[

@@ -1,11 +1,12 @@
 from launch import LaunchDescription
-from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription, TimerAction)
-from launch.conditions import IfCondition
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
+from launch.conditions import IfCondition, LaunchConfigurationEquals
 from launch.launch_description_sources import AnyLaunchDescriptionSource
-from launch.substitutions import (LaunchConfiguration, PathJoinSubstitution)
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.substitutions import FindPackageShare
 from launch_ros.actions import Node
 from launch_ros.descriptions import ParameterValue
+
 
 def generate_launch_description():
 
@@ -168,6 +169,20 @@ def generate_launch_description():
             'use_sim_time': LaunchConfiguration('use_sim_time'),
             'prior_3d_map': LaunchConfiguration('prior_3d_map'),
         }.items(),
+    )
+
+    wheel_odometry = IncludeLaunchDescription(
+        AnyLaunchDescriptionSource(
+            PathJoinSubstitution([
+                FindPackageShare('whill_wheel_odometry'),
+                'launch',
+                'wheel_odometry.launch.py',
+            ])
+        ),
+        launch_arguments={
+            'use_sim_time': LaunchConfiguration('use_sim_time'),
+        }.items(),
+        condition=LaunchConfigurationEquals('localization_mode', 'slam'),
     )
 
     # =========================================================
@@ -374,6 +389,7 @@ def generate_launch_description():
 
         TimerAction(period=5.0, actions=[
             localization,
+            wheel_odometry,
         ]),
 
         TimerAction(period=10.0, actions=[

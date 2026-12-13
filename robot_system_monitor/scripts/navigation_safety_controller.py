@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Independent navigation-health evaluation; never publishes velocity."""
-import math
 import time
 import uuid
 import rclpy
@@ -11,15 +9,11 @@ from rclpy.time import Time
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from nav2_msgs.msg import Costmap
 from sensor_msgs.msg import PointCloud2
-from robot_system_monitor.health import UrgHealthGate, RobotMotionMonitor, WhillMotionMonitor, StampedInputGate, localization_input_gates
+from nav_msgs.msg import Odometry
+from robot_system_monitor.health import RobotMotionMonitor, ImuHealthGate, StampedInputGate
 from robot_system_monitor.safety_client import TOPIC, STATUS, safety_qos
-from robot_system_monitor.timing_parameters import declare_required_float, declare_required_bool
-from robot_system_monitor.abnormality_detection import (
-    SafetyPolicy,
-    GateAssessment,
-    costmap_failure_reasons,
-    source_age_warning_reason,
-)
+from robot_system_monitor.timing_parameters import declare_required_float
+from robot_system_monitor.abnormality_detection import (SafetyPolicy, costmap_failure_reasons, wheel_twist_failure_reason)
 
 
 class CostmapHealthGate:
@@ -45,28 +39,6 @@ class CostmapHealthGate:
         )
 
 
-class SourceAgeWarningGate:
-    def __init__(self, node, name, get_stamp, warning_age, stop_on_warning):
-        self.node = node
-        self.name = name
-        self.get_stamp = get_stamp
-        self.warning_age = warning_age
-        self.stop_on_warning = stop_on_warning
-
-    def assess(self):
-        reason = source_age_warning_reason(
-            self.name,
-            self.get_stamp(),
-            self.node.get_clock().now().nanoseconds,
-            self.warning_age,
-        )
-        if reason is None:
-            return GateAssessment(())
-        if self.stop_on_warning:
-            return GateAssessment((reason,))
-        return GateAssessment((), (reason,))
-
-
 class NavigationSafetyController(Node):
     def __init__(self):
         super().__init__('navigation_safety_controller')
@@ -74,65 +46,35 @@ class NavigationSafetyController(Node):
         self.epoch, self.sequence = uuid.uuid4().hex, 0
         self.last_reasons = None
         self.last_state = None
-        sensor_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=1,
-                                reliability=ReliabilityPolicy.BEST_EFFORT)
-        urg_diagnostic_timeout = declare_required_float(self, 'urg_diagnostic_timeout_sec')
+        sensor_qos = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
         odom_timeout = declare_required_float(self, 'odom_timeout_sec')
         imu_timeout = declare_required_float(self, 'imu_timeout_sec')
         wheel_odom_timeout = declare_required_float(self, 'wheel_odom_timeout_sec')
         obstacle_timeout = declare_required_float(self, 'obstacle_timeout_sec')
         costmap_timeout = declare_required_float(self, 'costmap_timeout_sec')
         odometry = RobotMotionMonitor(self, timeout=odom_timeout)
-        obstacles = tuple(StampedInputGate(self, PointCloud2, topic,
-            lambda msg, frame=frame: None if msg.header.frame_id == frame else 'unexpected obstacle frame',
-            timeout=obstacle_timeout, qos=sensor_qos) for topic, frame in (
-                ('/ouster/obstacles', 'os_lidar'),
-                ('/urg_front/obstacles', 'laser_front'),
-                ('/urg_left/obstacles', 'base_footprint'),
-                ('/urg_right/obstacles', 'base_footprint')))
-        costmap = CostmapHealthGate(self, timeout=costmap_timeout)
-        
-        def warning_gate(group, name, get_stamp, hard_timeout):
-            age = declare_required_float(self, f'{group}_warning_age_sec')
-            stop = declare_required_bool(self, f'stop_on_{group}_warning')
-            if age >= hard_timeout:
-                raise ValueError(
-                    f'{group}: warning age must be below safety timeout'
+        wheel = StampedInputGate(self, Odometry, '/wheel_odom', wheel_twist_failure_reason, timeout=wheel_odom_timeout)
+        imu = ImuHealthGate(self, timeout=imu_timeout)
+        obstacles = tuple(
+            StampedInputGate(
+                self, PointCloud2, topic,
+                lambda msg, frame=frame: (
+                    None if msg.header.frame_id == frame
+                    else 'unexpected obstacle frame'
+                ),
+                    timeout=obstacle_timeout,
+                    qos=sensor_qos
                 )
-            return SourceAgeWarningGate(
-                self, name, get_stamp, age, stop,
+                for topic, frame in (
+                    ('/ouster/obstacles', 'os_lidar'),
+                    ('/urg_front/obstacles', 'laser_front'),
+                    ('/urg_left/obstacles', 'base_footprint'),
+                    ('/urg_right/obstacles', 'base_footprint')
+                )
             )
-        odometry_warning = warning_gate('odometry', '/odom_nav', lambda: odometry.last_stamp, odom_timeout)
-        obstacle_warning_age = declare_required_float(self, 'obstacle_warning_age_sec')
-        stop_on_obstacle_warning = declare_required_bool(self, 'stop_on_obstacle_warning')
-        if obstacle_warning_age >= obstacle_timeout:
-            raise ValueError('Invalid obstacle warning age')
-        obstacle_warnings = tuple(
-            SourceAgeWarningGate(
-                self, gate.topic,
-                lambda gate=gate: gate.last_stamp,
-                obstacle_warning_age, stop_on_obstacle_warning,
-            )
-            for gate in obstacles
-        )
-        costmap_warning = warning_gate(
-            'costmap', '/local_costmap/costmap_raw',
-            lambda: Time.from_msg(
-                costmap.latest[1].header.stamp
-            ).nanoseconds if costmap.latest is not None else None,
-            costmap_timeout,
-        )
-        self.policy = SafetyPolicy((
-            UrgHealthGate(self, timeout=urg_diagnostic_timeout),
-            odometry,
-            WhillMotionMonitor(self, timeout=whill_state_timeout),
-            *input_gates,
-            *obstacles,
-            costmap,
-            odometry_warning,
-            *obstacle_warnings,
-            costmap_warning,
-        ))
+        costmap = CostmapHealthGate(self, timeout=costmap_timeout)
+        gates = [odometry, wheel, imu, *obstacles, costmap]
+        self.policy = SafetyPolicy(gates)
         self.publisher = self.create_publisher(DiagnosticArray, TOPIC, safety_qos())
         self.clock = Clock(clock_type=ClockType.STEADY_TIME)
         self.timer = self.create_timer(0.05, self.publish_health, clock=self.clock)
