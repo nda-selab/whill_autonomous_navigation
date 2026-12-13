@@ -23,6 +23,7 @@ class SafetyClient:
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError('Invalid safety heartbeat timeout')
         self.node, self.timeout = node, timeout
+        self.mode = mode
         self.received = self.stamp = self.token = self.sequence = None
         self.error = 'safety heartbeat not received'
         self.state = None
