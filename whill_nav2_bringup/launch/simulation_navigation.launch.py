@@ -92,38 +92,6 @@ def generate_launch_description():
     ]
 
     # ==========================================================
-    # System health and safety monitoring
-    # ==========================================================
-    system_health_monitor = Node(
-        package='robot_system_monitor',
-        executable='system_health_monitor.py',
-        name='system_health_monitor',
-        output='screen',
-        parameters=[
-            abnormality_params,
-            {
-                'localization_mode': mode,
-                'use_sim_time': True,
-            },
-        ],
-    )
-
-    navigation_safety_controller = Node(
-        package='robot_system_monitor',
-        executable='navigation_safety_controller.py',
-        name='navigation_safety_controller',
-        output='screen',
-        parameters=[
-            abnormality_params,
-            {
-                'localization_mode': mode,
-                'use_prior_map': False,
-                'use_sim_time': True
-            },
-        ],
-    )
-
-    # ==========================================================
     # Velocity command management
     # ==========================================================
     velocity_command_manager = Node(
@@ -135,6 +103,7 @@ def generate_launch_description():
             velocity_params,
             abnormality_params,
             {
+                'simulation': True,
                 'use_sim_time': True,
                 'output_topic': '/sim/cmd_vel',
             },

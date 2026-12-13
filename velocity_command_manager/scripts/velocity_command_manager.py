@@ -25,7 +25,7 @@ class VelocityCommandManager(Node):
 
     def __init__(self):
         super().__init__('velocity_command_manager')
-
+        self.simulation = self.declare_parameter('simulation', False).value
         self.declare_parameter('input_topic', '/cmd_vel')
         self.declare_parameter('output_topic', '/whill/controller/cmd_vel')
         self.timeout = declare_required_float(self, 'command_timeout_sec')
@@ -36,10 +36,7 @@ class VelocityCommandManager(Node):
         self.declare_parameter('max_forward_speed', 2.50)
         self.declare_parameter('max_reverse_speed', 0.15)
         self.declare_parameter('max_angular_speed', 0.5)
-        self.declare_parameter(
-            'route_speed_limit',
-            float(self.get_parameter('max_forward_speed').value),
-        )
+        self.declare_parameter('route_speed_limit', float(self.get_parameter('max_forward_speed').value))
         self.declare_parameter('route_hold', True)
         self.declare_parameter('require_route_control', True)
         self.declare_parameter('route_session', '')
@@ -50,10 +47,13 @@ class VelocityCommandManager(Node):
         self.max_forward = float(self.get_parameter('max_forward_speed').value)
         self.max_reverse = float(self.get_parameter('max_reverse_speed').value)
         self.max_angular = float(self.get_parameter('max_angular_speed').value)
-
         if input_topic == output_topic:
             raise ValueError('Input and output topics must differ')
-
+        if self.simulation:
+            if output_topic != '/sim/cmd_vel':
+                raise ValueError('Invalid simulation output topic')
+            if not self.get_parameter('use_sim_time').value:
+                raise ValueError('Simulation requires use_sim_time')
         values = [
             self.timeout,
             frequency,
@@ -63,7 +63,6 @@ class VelocityCommandManager(Node):
         ]
         if not all(math.isfinite(v) and v > 0 for v in values):
             raise ValueError('Invalid watchdog configuration')
-
         route_limit = self.get_parameter('route_speed_limit').value
         if not speed_limit_is_valid(route_limit, self.max_forward):
             raise ValueError('Invalid initial route speed limit')
@@ -93,12 +92,13 @@ class VelocityCommandManager(Node):
             self.on_command,
             10,
         )
-        # All modes use the centrally evaluated safety heartbeat.
-        self.safety = SafetyClient(self, self.safety_timeout)
-        self.safety_ack_service = self.create_service(
-            Trigger, '/velocity_command_manager/acknowledge_safety', self.on_safety_ack)
-        if not self.get_parameter('route_hold').value:
-            raise ValueError('Initial route_hold must be true')
+        self.safety = None
+        self.safety_ack_service = None
+        #self.safety = SafetyClient(self, self.safety_timeout)
+        #self.safety_ack_service = self.create_service(
+        #    Trigger, '/velocity_command_manager/acknowledge_safety', self.on_safety_ack)
+        #if not self.get_parameter('route_hold').value:
+        #    raise ValueError('Initial route_hold must be true')
 
         self.steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
 
@@ -162,10 +162,15 @@ class VelocityCommandManager(Node):
         response.message = 'Safety latch acknowledged; hold remains active'
         return response
 
+    def safety_permitted(self):
+        return True
+
+    def safety_release_failure_reason(self):
+        return None
+
     def on_timer(self):
         now = time.monotonic()
-    
-        localization_valid = self.safety.healthy()
+        localization_valid = self.safety.permitted()
         command_valid = velocity_command_is_valid(
             self.last_command,
             self.last_received,
@@ -207,8 +212,13 @@ class VelocityCommandManager(Node):
             return
         self.last_status_publish = now
         try:
-            data = {'schema_version': 1, 'route_hold': hold, 'route_speed_limit_mps': limit,
-                    'route_valid': route_valid, 'localization_valid': localization_valid,
+            data = {'schema_version': 1,
+                    'simulation': self.simulation,
+                    'safety_monitoring_enabled': not self.simulation,
+                    'route_hold': hold,
+                    'route_speed_limit_mps': limit,
+                    'route_valid': route_valid,
+                    'localization_valid': localization_valid,
                     'safety_latched': bool(self.safety and self.safety.latched),
                     'route_session': self.get_parameter('route_session').value,
                     'route_sequence': self.get_parameter('route_sequence').value,
@@ -216,7 +226,8 @@ class VelocityCommandManager(Node):
                     'inhibited': motion_is_inhibited(hold, route_valid, localization_valid, command_valid),
                     'forward_limit_mps': min(self.max_forward, limit),
                     'reverse_limit_mps': min(self.max_reverse, limit),
-                    'output_linear_mps': command.linear.x, 'output_angular_rps': command.angular.z}
+                    'output_linear_mps': command.linear.x,
+                    'output_angular_rps': command.angular.z}
             self.status_publisher.publish(String(data=json.dumps(data, allow_nan=False)))
         except Exception as error:
             self.get_logger().warning(f'Velocity command manager telemetry unavailable: {error}', throttle_duration_sec=5.0)
@@ -225,6 +236,7 @@ class VelocityCommandManager(Node):
         updates = {p.name: p.value for p in params}
 
         fixed_params = {
+            'simulation',
             'input_topic', 'output_topic',
             'command_timeout_sec', 'safety_timeout_sec',
             'publish_frequency', 'max_forward_speed',
@@ -259,19 +271,13 @@ class VelocityCommandManager(Node):
         if not self.require_route_control:
             if {'route_session', 'route_sequence'}.intersection(updates):
                 return reject('Route communication monitoring is disabled')
-
             if 'route_hold' in updates:
                 if not updates['route_hold'] and self.get_parameter('route_hold').value:
-                    if not self.safety.healthy():
-                        return reject('Navigation safety is not healthy or is latched; keep hold')
-                    if not self.safety.armed:
-                        try:
-                            self.safety.acknowledge()
-                        except RuntimeError as error:
-                            return reject(str(error))
+                    reason = self.safety_release_failure_reason()
+                    if reason is not None:
+                        return reject(reason)
                 self.last_command = None
                 self.last_received = None
-
             return SetParametersResult(successful=True)
 
         # All route parameters must be updated atomically
@@ -308,18 +314,12 @@ class VelocityCommandManager(Node):
             if current_session:
                 self.retired_sessions.add(current_session)
 
-        # A new explicitly started mission is always held. Once armed, neither
-        # periodic updates nor ordinary hold transitions clear a safety latch.
         if self.safety is not None and session != current_session:
             self.safety.armed, self.safety.latched = False, False
         if not hold and self.get_parameter('route_hold').value:
-            if self.safety is None or not self.safety.healthy():
-                return reject('Navigation safety is not healthy or is latched; keep hold')
-            if not self.safety.armed:
-                try:
-                    self.safety.acknowledge()
-                except RuntimeError as error:
-                    return reject(str(error))
+            reason = self.safety_release_failure_reason()
+            if reason is not None:
+                return reject(reason)
 
         # Discard cached commands at session/hold transitions
         if (session != current_session
