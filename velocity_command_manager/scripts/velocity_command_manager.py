@@ -94,12 +94,6 @@ class VelocityCommandManager(Node):
         )
         self.safety = None
         self.safety_ack_service = None
-        #self.safety = SafetyClient(self, self.safety_timeout)
-        #self.safety_ack_service = self.create_service(
-        #    Trigger, '/velocity_command_manager/acknowledge_safety', self.on_safety_ack)
-        #if not self.get_parameter('route_hold').value:
-        #    raise ValueError('Initial route_hold must be true')
-
         self.steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
 
         self.timer = self.create_timer(
@@ -170,7 +164,7 @@ class VelocityCommandManager(Node):
 
     def on_timer(self):
         now = time.monotonic()
-        localization_valid = self.safety.permitted()
+        localization_valid = self.safety_permitted()
         command_valid = velocity_command_is_valid(
             self.last_command,
             self.last_received,
@@ -214,7 +208,6 @@ class VelocityCommandManager(Node):
         try:
             data = {'schema_version': 1,
                     'simulation': self.simulation,
-                    'safety_monitoring_enabled': not self.simulation,
                     'route_hold': hold,
                     'route_speed_limit_mps': limit,
                     'route_valid': route_valid,

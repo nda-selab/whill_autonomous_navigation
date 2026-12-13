@@ -180,8 +180,6 @@ def generate_launch_description():
 
         TimerAction(period=10.0, actions=[
             *obstacle_filters,
-            system_health_monitor,
-            navigation_safety_controller,
             velocity_command_manager,
             navigation,
         ]),
