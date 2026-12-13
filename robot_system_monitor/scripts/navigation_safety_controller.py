@@ -71,7 +71,6 @@ class NavigationSafetyController(Node):
     def __init__(self):
         super().__init__('navigation_safety_controller')
         self.mode = self.declare_parameter('localization_mode', 'slam').value
-        self.ekf_3d = self.declare_parameter('ekf_3d', self.mode == 'ekf').value
         self.epoch, self.sequence = uuid.uuid4().hex, 0
         self.last_reasons = None
         self.last_state = None
@@ -94,7 +93,8 @@ class NavigationSafetyController(Node):
         odometry = RobotMotionMonitor(self, timeout=odom_timeout)
         costmap = CostmapHealthGate(self, timeout=costmap_timeout)
         input_gates = localization_input_gates(
-            self, self.mode, require_filtered_imu=self.ekf_3d,
+            self,
+            self.mode,
             imu_timeout=imu_timeout,
             wheel_timeout=wheel_odom_timeout,
             wheel_diagnostic_timeout=wheel_diagnostic_timeout,
@@ -174,9 +174,12 @@ class NavigationSafetyController(Node):
             level=DiagnosticStatus.OK if healthy else DiagnosticStatus.ERROR,
             message='ok' if healthy else '; '.join(reasons),
             values=[KeyValue(key=k, value=str(v)) for k, v in {
-                'epoch': self.epoch, 'fault_generation': decision.fault_generation, 'sequence': self.sequence,
-                'localization_mode': self.mode, 'ekf_3d': str(self.ekf_3d).lower(),
-                'safety_state': decision.state, 'warnings': '; '.join(decision.warnings)}.items()])
+                'epoch': self.epoch,
+                'fault_generation': decision.fault_generation,
+                'sequence': self.sequence,
+                'localization_mode': self.mode,
+                'safety_state': decision.state,
+                'warnings': '; '.join(decision.warnings)}.items()])
         msg = DiagnosticArray(status=[status])
         msg.header.stamp = self.get_clock().now().to_msg()
         self.publisher.publish(msg)

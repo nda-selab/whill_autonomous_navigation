@@ -29,7 +29,7 @@ ros2 run nav2_waypoint_tools waypoint_route_runner.py \
   --max-goal-time 600.0 \
   --execute
 ```
-- EKFモードの場合は，`--localization-mode ekf`に変更して`--ekf-3d`を追加
+- EKFモードの場合は，`--localization-mode ekf`に変更
 
 ---
 

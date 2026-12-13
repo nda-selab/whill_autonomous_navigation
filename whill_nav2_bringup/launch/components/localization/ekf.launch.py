@@ -82,7 +82,7 @@ def generate_launch_description():
                 FindPackageShare('whill_nav2_bringup'),
                 'config',
                 'ekf',
-                'ekf_3d_params.yaml',
+                'ekf_params.yaml',
             ]),
         ),
 

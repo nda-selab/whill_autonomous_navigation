@@ -9,7 +9,6 @@ system_performance_monitor:
     odom_topic: "/odom_nav"
     # topic | type | group | mode | nominal Hz (0=not enforced) | timeout s | header-age warning ms (0=off) | activation | source
     localization_mode: slam
-    ekf_3d: true
     enable_heavy_topics: false
     topic_specs:
       - '/ouster/points|PointCloud2|LiDAR|all|10|0.8|250|always|shared'

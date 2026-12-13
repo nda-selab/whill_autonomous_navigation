@@ -435,8 +435,7 @@ class RouteHealthGate:
         return reasons
 
 
-def localization_input_gates(node, mode, *, require_filtered_imu=False,
-                             imu_timeout=0.2, wheel_timeout=0.2,
+def localization_input_gates(node, mode, *, imu_timeout=0.2, wheel_timeout=0.2,
                              wheel_diagnostic_timeout=0.3, filtered_imu_timeout=0.2):
     """Explicitly select checks; do not infer mode from topic discovery."""
     if mode not in ('slam', 'ekf'):
@@ -446,9 +445,4 @@ def localization_input_gates(node, mode, *, require_filtered_imu=False,
         # Both bundled EKF configurations fuse wheel twist, not integrated pose.
         gates.append(WheelOdometryHealthGate(node, timeout=wheel_timeout,
                                              diagnostic_timeout=wheel_diagnostic_timeout, require_pose=False))
-        if require_filtered_imu:
-            gates.append(ImuHealthGate(node, topic='/imu/data', timeout=filtered_imu_timeout,
-                                       require_orientation=True))
-    elif require_filtered_imu:
-        raise ValueError('Filtered IMU monitoring is only configured for EKF')
     return tuple(gates)

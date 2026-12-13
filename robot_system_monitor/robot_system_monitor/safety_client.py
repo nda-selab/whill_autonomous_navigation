@@ -19,11 +19,10 @@ def safety_qos():
 
 
 class SafetyClient:
-    def __init__(self, node, timeout=0.5, *, mode=None, require_ekf_3d=False):
+    def __init__(self, node, timeout=0.5, *, mode=None):
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError('Invalid safety heartbeat timeout')
         self.node, self.timeout = node, timeout
-        self.mode, self.require_ekf_3d = mode, require_ekf_3d
         self.received = self.stamp = self.token = self.sequence = None
         self.error = 'safety heartbeat not received'
         self.state = None
@@ -47,7 +46,6 @@ class SafetyClient:
                 self.token,
                 self.sequence,
                 self.mode,
-                self.require_ekf_3d,
             )
             self.state = state
             if self.armed and (token != self.token or level != 0):

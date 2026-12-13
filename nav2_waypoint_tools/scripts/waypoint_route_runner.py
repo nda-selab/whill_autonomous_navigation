@@ -385,7 +385,6 @@ def parse_args():
     parser.add_argument('--yaw-tolerance-deg', type=float, default=15.0, help='Required terminal yaw tolerance [deg]')
     parser.add_argument('--results-file', type=Path, help='Execution result log YAML')
     parser.add_argument('--localization-mode', choices=['slam', 'ekf'], default='slam', help='Localization method used by bringup')
-    parser.add_argument('--ekf-3d', action='store_true', help='Require filtered IMU orientation for 3-D EKF')
     args = parser.parse_args(remove_ros_args(args=sys.argv)[1:])
     if not math.isfinite(args.path_resolution) or args.path_resolution <= 0.0:
         parser.error('Invalid path resolution')
@@ -403,11 +402,8 @@ def parse_args():
         parser.error('Invalid recovery wait')
     if (not math.isfinite(args.initial_speed_limit) or args.initial_speed_limit <= 0.0):
         parser.error('Invalid initial speed limit')
-    if (not math.isfinite(args.control_point_tolerance)
-            or args.control_point_tolerance <= 0.0):
+    if (not math.isfinite(args.control_point_tolerance) or args.control_point_tolerance <= 0.0):
         parser.error('Invalid control point tolerance')
-    if args.ekf_3d and args.localization_mode != 'ekf':
-        parser.error('--ekf-3d requires --localization-mode ekf')
     return args
 
 
@@ -516,8 +512,7 @@ def main():
         rclpy.shutdown()
         raise
     events = WaypointEventPublisher(nav, route.waypoints)
-    safety = SafetyClient(nav, timeout=timing(nav, 'safety_heartbeat_timeout_sec'),
-                          mode=args.localization_mode, require_ekf_3d=args.ekf_3d)
+    safety = SafetyClient(nav, timeout=timing(nav, 'safety_heartbeat_timeout_sec'), mode=args.localization_mode)
     gate = safety
     tf_buffer = Buffer()
     tf_listener = TransformListener(tf_buffer, nav, spin_thread=False)

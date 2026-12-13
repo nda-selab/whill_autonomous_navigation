@@ -274,7 +274,8 @@ def recover_exploration(nav, buffer, gate, motion, manager,
 
 def parse_args():
     parser = argparse.ArgumentParser()
-
+    parser.add_argument('--simulation', action='store_true')
+    parser.add_argument('--localization-mode', choices=['slam', 'ekf'], default='slam')
     parser.add_argument('--heading-deg', type=float, default=0.0)
     parser.add_argument('--exploration-radius', type=float, default=10.0)
     parser.add_argument('--initial-speed-limit', type=float, default=0.25)
@@ -283,9 +284,7 @@ def parse_args():
     parser.add_argument('--recovery-interval', type=float, default=1.0)
     parser.add_argument('--recovery-progress', type=float, default=0.20)
     parser.add_argument('--execute', action='store_true')
-
     args = parser.parse_args()
-
     if not math.isfinite(args.heading_deg):
         parser.error('Invalid heading')
     if not math.isfinite(args.exploration_radius) or not 2.0 <= args.exploration_radius <= 20.0:
@@ -300,7 +299,6 @@ def parse_args():
         parser.error('Invalid recovery interval')
     if not math.isfinite(args.recovery_progress) or args.recovery_progress <= 0.0:
         parser.error('Invalid recovery progress')
-
     return args
 
 
@@ -333,6 +331,7 @@ def main():
         sys.argv[0], '--ros-args',
         '--params-file', str(runner_config),
         '--params-file', str(abnormality_config),
+        '-p', f'use_sim_time:={str(args.simulation).lower()}',
     ])
 
     # Reuse the existing runner parameter namespace.
@@ -359,7 +358,7 @@ def main():
         safety = SafetyClient(
             nav,
             timeout=timing(nav, 'safety_heartbeat_timeout_sec'),
-            mode='slam',
+            mode=args.localization_mode,
         )
 
         nav.wait_until_active(use_global_planner=True)

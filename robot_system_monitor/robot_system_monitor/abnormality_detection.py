@@ -542,8 +542,7 @@ def age_reasons(anchor_ns, anchor_monotonic, anchor_age, now_ns, now, limits):
 
 
 def parse_safety_heartbeat(statuses, expected_name, stamp, now_ns,
-                           timeout, previous_token, previous_sequence,
-                           mode, require_ekf_3d):
+                           timeout, previous_token, previous_sequence, mode):
 
     if len(statuses) != 1 or statuses[0].name != expected_name:
         raise ValueError('unexpected safety status')
@@ -570,9 +569,6 @@ def parse_safety_heartbeat(statuses, expected_name, stamp, now_ns,
 
     if mode is not None and values['localization_mode'] != mode:
         raise ValueError('localization mode mismatch')
-
-    if require_ekf_3d and values['ekf_3d'] != 'true':
-        raise ValueError('3-D EKF monitoring is not enabled')
 
     level = diagnostic_level(status)
     permitted = level == 0 and status.message == 'ok'

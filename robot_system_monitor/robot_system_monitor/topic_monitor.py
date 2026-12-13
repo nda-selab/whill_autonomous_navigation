@@ -39,12 +39,11 @@ class TopicMonitor:
         mode = node.declare_parameter('localization_mode', 'slam').value
         if mode not in ('slam','ekf'):
             raise ValueError('localization_mode must be slam or ekf')
-        ekf3d = node.declare_parameter('ekf_3d', True).value
         heavy = node.declare_parameter('enable_heavy_topics', False).value
         rows = node.declare_parameter('topic_specs', DEFAULT_SPECS).value
         if len(rows) > 128:
             raise ValueError('Too many monitored topics')
-        self.mode, self.ekf3d, self.heavy = mode, ekf3d, heavy
+        self.mode, self.heavy = mode, heavy
         self.shared_timeout = float(node.declare_parameter('shared_metrics_timeout_sec', 3.0).value)
         if not 0 < self.shared_timeout <= 60:
             raise ValueError('Invalid shared metrics timeout')
