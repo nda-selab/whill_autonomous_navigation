@@ -44,6 +44,11 @@ class OusterObstacleFilter(Node):
             PointCloud2, '/ouster/points', self.process_cloud, input_qos)
 
     def process_cloud(self, msg):
+        self.get_logger().info(
+            f'Input: {msg.width * msg.height} points, '
+            f'frame={msg.header.frame_id}',
+            throttle_duration_sec=5.0)
+        
         if msg.header.frame_id != 'os_lidar':
             self.get_logger().error(
                 f'Unexpected point cloud frame: {msg.header.frame_id}')
@@ -57,11 +62,17 @@ class OusterObstacleFilter(Node):
             ).astype(np.float32, copy=False)
 
             obstacles = extract_obstacles(xyz, self.cfg)
-            self.marking_pub.publish(
-                point_cloud2.create_cloud_xyz32(msg.header, obstacles))
+            output = point_cloud2.create_cloud_xyz32(msg.header, obstacles)
+            self.marking_pub.publish(output)
+            self.get_logger().info(
+                f'Output: {output.width} obstacle points',
+                throttle_duration_sec=5.0)            
 
-        except (ValueError, AssertionError, TypeError) as error:
-            self.get_logger().error(f'Point cloud processing failed: {error}')
+        except Exception as error:
+            self.get_logger().error(
+                f'Point cloud processing failed: '
+                f'{type(error).__name__}: {error}')
+            raise
 
 
 def main(args=None):

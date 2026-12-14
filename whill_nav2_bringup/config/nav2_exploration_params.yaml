@@ -217,7 +217,7 @@ local_costmap:
           observation_persistence: 0.0
           clear_after_reading: true
           filter: "voxel"
-          voxel_min_points: 3
+          voxel_min_points: 1
       urg_front_layer:
         plugin: "spatio_temporal_voxel_layer/SpatioTemporalVoxelLayer"
         enabled: true
