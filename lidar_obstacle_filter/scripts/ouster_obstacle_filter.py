@@ -26,16 +26,22 @@ class OusterObstacleFilter(Node):
         ):
             raise ValueError('Invalid Ouster filter parameters')
 
-        sensor_qos = QoSProfile(
+        input_qos = QoSProfile(
+            history=HistoryPolicy.KEEP_LAST,
+            depth=5,
+            reliability=ReliabilityPolicy.BEST_EFFORT
+        )
+
+        output_qos = QoSProfile(
             history=HistoryPolicy.KEEP_LAST,
             depth=1,
             reliability=ReliabilityPolicy.BEST_EFFORT
         )
 
         self.marking_pub = self.create_publisher(
-            PointCloud2, '/ouster/obstacles', sensor_qos)
+            PointCloud2, '/ouster/obstacles', output_qos)
         self.subscription = self.create_subscription(
-            PointCloud2, '/ouster/points', self.process_cloud, sensor_qos)
+            PointCloud2, '/ouster/points', self.process_cloud, input_qos)
 
     def process_cloud(self, msg):
         if msg.header.frame_id != 'os_lidar':
