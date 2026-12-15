@@ -13,7 +13,9 @@ def timestamp_age_sec(stamp_ns, now_ns):
     return (now_ns - stamp_ns) / NSEC_PER_SEC
 
 
-def timestamp_failure_reason(stamp_ns, now_ns, timeout, previous_stamp_ns=None):
+def timestamp_failure_reason(stamp_ns, now_ns, timeout, previous_stamp_ns=None, *, future_tolerance=0.1):
+    if not math.isfinite(future_tolerance) or future_tolerance < 0.0:
+        raise ValueError('Invalid future timestamp tolerance')
     if stamp_ns <= 0:
         return f'invalid timestamp (stamp_ns={stamp_ns})'
     if previous_stamp_ns is not None and stamp_ns <= previous_stamp_ns:
@@ -24,6 +26,12 @@ def timestamp_failure_reason(stamp_ns, now_ns, timeout, previous_stamp_ns=None):
     age = timestamp_age_sec(stamp_ns, now_ns)
     if not 0.0 <= age <= timeout:
         return f'source timestamp outside freshness window (age={age:.3f}s, limit={timeout:.3f}s)'
+    if not -future_tolerance <= age <= timeout:
+        return (
+            f'source timestamp outside freshness window '
+            f'(age={age:.3f}s, future_tolerance={future_tolerance:.3f}s, '
+            f'limit={timeout:.3f}s)'
+        )
     return None
 
 
