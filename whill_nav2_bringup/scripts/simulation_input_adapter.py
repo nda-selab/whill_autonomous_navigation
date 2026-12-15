@@ -4,7 +4,7 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from nav_msgs.msg import Odometry
-from sensor_msgs.msg import Imu, PointCloud2
+from sensor_msgs.msg import Imu, PointCloud2, LaserScan
 
 
 def diagonal_covariance(stddev):
@@ -28,6 +28,13 @@ class SimulationInputAdapter(Node):
         self.odom_sub = self.create_subscription(Odometry, '/sim/odom', self.on_odometry, qos_profile_sensor_data)
         self.imu_sub = self.create_subscription(Imu, '/sim/imu', self.on_imu, qos_profile_sensor_data)
         self.lidar_sub = self.create_subscription(PointCloud2, '/sim/lidar/points', self.on_lidar, qos_profile_sensor_data)
+
+        # URG scan relay
+        self.urg_pubs = {}
+        self.urg_subs = {}
+        for position in ('front', 'left', 'right'):
+            self.urg_pubs[position] = self.create_publisher(LaserScan, f'/urg_{position}/scan', qos_profile_sensor_data)
+            self.urg_subs[position] = self.create_subscription(LaserScan, f'/sim/urg_{position}/scan', lambda msg, p=position: self.on_urg(msg, p), qos_profile_sensor_data)
 
         # Covariance
         self.twist_covariance = diagonal_covariance([0.02, 0.02, 0.10, 0.10, 0.10, 0.02])
@@ -85,6 +92,17 @@ class SimulationInputAdapter(Node):
             return
 
         self.lidar_pub.publish(msg)
+
+    def on_urg(self, msg, position):
+        expected_frame = f'laser_{position}'
+
+        if msg.header.frame_id != expected_frame:
+            self.get_logger().error(
+                f'Unexpected simulation URG frame: {msg.header.frame_id}',
+                throttle_duration_sec=5.0)
+            return
+
+        self.urg_pubs[position].publish(msg)
 
 def main(args=None):
     rclpy.init(args=args)

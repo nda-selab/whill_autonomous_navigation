@@ -3,7 +3,7 @@ from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, Time
 from launch.conditions import IfCondition, LaunchConfigurationEquals
 from launch.launch_description_sources import AnyLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
-from launch_ros.actions import Node, SetRemap
+from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 
@@ -23,21 +23,6 @@ def generate_launch_description():
     nav2_params = LaunchConfiguration('nav2_params_file')
     abnormality_params = LaunchConfiguration('abnormality_params_file')
     velocity_params = LaunchConfiguration('velocity_command_manager_params_file')
-
-    # ==========================================================
-    # Simulation topic remapping
-    # ==========================================================
-
-    simulation_remappings = [
-        ('/urg_front/scan', '/sim/urg_front/scan'),
-        ('/urg_left/scan', '/sim/urg_left/scan'),
-        ('/urg_right/scan', '/sim/urg_right/scan'),
-    ]
-
-    remap_actions = [
-        SetRemap(src=src, dst=dst)
-        for src, dst in simulation_remappings
-    ]
 
     # ==========================================================
     # Simulation inputs and static TF
@@ -181,7 +166,6 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument('use_rviz', default_value='true'),
 
-        *remap_actions,
         static_tf,
         simulation_adapter,
 
