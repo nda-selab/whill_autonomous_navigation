@@ -29,7 +29,6 @@ def generate_launch_description():
     # ==========================================================
 
     simulation_remappings = [
-        ('/ouster/points', '/sim/lidar/points'),
         ('/urg_front/scan', '/sim/urg_front/scan'),
         ('/urg_left/scan', '/sim/urg_left/scan'),
         ('/urg_right/scan', '/sim/urg_right/scan'),
